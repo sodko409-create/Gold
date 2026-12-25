@@ -7,18 +7,21 @@
 :root{color-scheme:light dark;--bg:#f7f9fb;--fg:#172033}
 @media (prefers-color-scheme:dark){:root{--bg:#141b29;--fg:#e8edf5}}
 body{font-family:system-ui;background:var(--bg);color:var(--fg);margin:16px}
+button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #888;background:transparent;color:var(--fg)}button.on{background:#2b8577;color:#fff}
 #c{height:65vh;min-height:380px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}
 </style>
-<h2>Алтны өдрийн хүрээ (PAXG)</h2>
+<h2 id="h">Өдрийн хүрээ</h2>
+<p><button data-m="PAXGUSDT">Алт (PAXG)</button> <button data-m="BTCUSDT">BTC</button></p>
 <pre id="s">Өгөгдөл татаж байна…</pre>
 <div id="c"></div>
-<p>PAXG нь алтанд холбосон токен тул брокерын XAUUSD ханшаас зөрнө. Энэ нь чиглэлийн таамаг биш, арилжааны зөвлөгөө биш.</p>
+<p>PAXG нь алтанд холбосон токен, BTC нь BTCUSDT ханш тул брокерын XAUUSD, BTCUSD-ээс зөрнө. Энэ нь чиглэлийн таамаг биш, арилжааны зөвлөгөө биш.</p>
 <script>
-const H=24, API="https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1h&limit=1000";
-async function load(){
+const H=24, API="https://data-api.binance.vision/api/v3/klines?interval=1h&limit=1000&symbol=";
+let market="PAXGUSDT";
+async function load(sym){
   let all=[], end="";
   for(let i=0;i<6;i++){
-    const r=await fetch(API+end);
+    const r=await fetch(API+sym+end);
     if(!r.ok) throw new Error("HTTP "+r.status);
     const d=await r.json();
     if(!d.length) break;
@@ -41,30 +44,44 @@ function test(c){
   return n?`Шалгалт (${n} өдөр): 80%-ийн хүрээ ${Math.round(100*a/n)}%, 95%-ийнх ${Math.round(100*b/n)}% таарсан.`:"Шалгахад өгөгдөл хүрэлцсэнгүй.";
 }
 async function run(){
+  const sym=market, label=sym=="BTCUSDT"?"BTC":"PAXG";
+  document.querySelectorAll("button").forEach(b=>b.className=b.dataset.m==sym?"on":"");
+  document.getElementById("h").textContent=label+": өдрийн хүрээ";
   try{
-    const bars=await load(), closed=bars.slice(0,-1), c=closed.map(x=>x.c);
+    const bars=await load(sym), closed=bars.slice(0,-1), c=closed.map(x=>x.c);
     const price=bars.at(-1).c, day=new Date().setUTCHours(0,0,0,0);
     const prior=closed.filter(x=>x.t<day).at(-1).c;
     const cone=[];
     for(let h=1;h<=H;h++) cone.push(bands(c.slice(-3000),h).map(x=>prior*Math.exp(x)));
     const [a,b,d,e]=cone[H-1];
     const out=price<b||price>d?"\n⚠️ Ханш 80% хүрээнээс гарсан байна.":"";
+    if(sym!=market) return;
+    const past=closed.filter(x=>x.t<day&&x.t>=day-20*864e5);
+    const hi=Math.max(...past.map(x=>x.h)), lo=Math.min(...past.map(x=>x.l));
+    const fib=[0,23.6,38.2,50,61.8,78.6,100].map(p=>[p,hi-(hi-lo)*p/100]);
     document.getElementById("s").textContent=
 `Ханш: ${price.toFixed(2)} (өмнөх өдрийн хаалт ${prior.toFixed(2)})
 80% хүрээ: ${b.toFixed(2)} – ${d.toFixed(2)}
 95% хүрээ: ${a.toFixed(2)} – ${e.toFixed(2)}
-${test(c)}${out}`;
+${test(c)}${out}
+Fibonacci (сүүлийн 20 өдөр, дээд ${hi.toFixed(2)}, доод ${lo.toFixed(2)}):
+${fib.slice(1,-1).map(([p,y])=>p+"% → "+y.toFixed(2)).join("\n")}`;
     const show=bars.slice(-120), x=show.map(k=>new Date(k.t));
     const xs=[...Array(H+1).keys()].map(h=>new Date(day+h*36e5));
-    const traces=[{type:"candlestick",name:"PAXG",x,open:show.map(k=>k.o),high:show.map(k=>k.h),low:show.map(k=>k.l),close:show.map(k=>k.c)}];
+    const traces=[{type:"candlestick",name:label,x,open:show.map(k=>k.o),high:show.map(k=>k.h),low:show.map(k=>k.l),close:show.map(k=>k.c)}];
     [["95% доод","#b4532a"],["80% доод","#e08a4a"],["80% дээд","#3f9e8f"],["95% дээд","#2b8577"]].forEach(([name,color],i)=>
       traces.push({type:"scatter",mode:"lines",name,x:xs,y:[prior,...cone.map(r=>r[i])],line:{color}}));
     const fg=getComputedStyle(document.body).color;
-    Plotly.react("c",traces,{margin:{l:45,r:10,t:10,b:30},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:fg},xaxis:{rangeslider:{visible:false}},legend:{orientation:"h"}},{responsive:true});
+    const shapes=fib.map(([p,y])=>({type:"line",xref:"paper",x0:0,x1:1,y0:y,y1:y,line:{dash:"dot",width:1,color:"#888"}}));
+    const annotations=fib.map(([p,y])=>({xref:"paper",x:0,y,text:"Fib "+p+"%",showarrow:false,xanchor:"left",yshift:8}));
+    Plotly.react("c",traces,{shapes,annotations,dragmode:false,margin:{l:45,r:10,t:10,b:30},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:fg},xaxis:{rangeslider:{visible:false}},legend:{orientation:"h"}},{responsive:true,displayModeBar:false});
   }catch(err){
+    if(sym!=market) return;
+    Plotly.purge("c");
     document.getElementById("s").textContent="Өгөгдөл татаж чадсангүй: "+err.message+"\nИнтернэтээ шалгаад хуудсыг дахин ачаална уу.";
   }
 }
+document.querySelectorAll("button").forEach(b=>b.onclick=()=>{market=b.dataset.m;document.getElementById("s").textContent="Өгөгдөл татаж байна…";Plotly.purge("c");run();});
 run(); setInterval(run,300000);
 </script>
 </html>

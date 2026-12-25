@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Алт & BTC Арилжааны Самбар Pro</title>
-  <script src="https://unpkg.com"></script>
+  <script src="https://jsdelivr.net"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -175,12 +175,10 @@
     </div>
   </div>
 
-  <!-- Амьд График -->
   <div class="card" style="padding: 8px;">
     <div id="chartContainer"></div>
   </div>
 
-  <!-- Трэнд, Дохио ба Target-ууд -->
   <div class="card">
     <div class="grid-2">
       <div>
@@ -204,14 +202,12 @@
     <button class="copy-btn" onclick="copyResult()">📋 Дохио, Target & Лотыг хуулах</button>
   </div>
 
-  <!-- SMC & Fibo Бүсүүд -->
   <div class="card">
     <h3>SMC & Fibonacci Бүсүүд</h3>
     <div id="smcLevels">Өгөгдөл татаж байна…</div>
     <p class="note">Улбар шар: Fibo 50% & 61.8% | Ягаан: FVG | Шар: OB | Цэнхэр: Liquidity</p>
   </div>
 
-  <!-- Эрсдэлийн тооцоолуур -->
   <div class="card">
     <h3>XM Эрсдэлийн тооцоолуур</h3>
     <div class="grid-2">
@@ -241,7 +237,7 @@
 </div>
 
 <script>
-  let state = {
+  const state = {
     symbol: 'PAXGUSDT',
     interval: '1h',
     limit: 60,
@@ -279,3 +275,5 @@
   let candleSeries = null;
 
   if (typeof LightweightCharts !== 'undefined') {
+    chart = LightweightCharts.createChart(chartEl, {
+      layout: { background: { color: '#151e32' }, textColor: '#94a3b8' },

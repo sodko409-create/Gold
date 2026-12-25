@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="mn"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Алтны самбар</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:#f7f9fb;--fg:#172033}
+@media (prefers-color-scheme:dark){:root{--bg:#141b29;--fg:#e8edf5}}
+body{font-family:system-ui;background:var(--bg);color:var(--fg);margin:16px}
+#c{height:65vh;min-height:380px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}
+</style>
+<h2>Алтны өдрийн хүрээ (PAXG)</h2>
+<pre id="s">Өгөгдөл татаж байна…</pre>
+<div id="c"></div>
+<p>PAXG нь алтанд холбосон токен тул брокерын XAUUSD ханшаас зөрнө. Энэ нь чиглэлийн таамаг биш, арилжааны зөвлөгөө биш.</p>
+<script>
+const H=24, API="https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1h&limit=1000";
+async function load(){
+  let all=[], end="";
+  for(let i=0;i<6;i++){
+    const r=await fetch(API+end);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const d=await r.json();
+    if(!d.length) break;
+    all=d.concat(all); end="&endTime="+(d[0][0]-1);
+  }
+  return all.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
+}
+function bands(c,h){
+  const s=[];
+  for(let i=0;i+h<c.length;i++) s.push(Math.log(c[i+h]/c[i]));
+  s.sort((a,b)=>a-b);
+  return [.025,.1,.9,.975].map(q=>s[Math.round((s.length-1)*q)]);
+}
+function test(c){
+  let a=0,b=0,n=0;
+  for(let t=1500;t+H<c.length;t+=H){
+    const q=bands(c.slice(Math.max(0,t-3000),t+1),H), r=Math.log(c[t+H]/c[t]);
+    a+=r>=q[1]&&r<=q[2]; b+=r>=q[0]&&r<=q[3]; n++;
+  }
+  return n?`Шалгалт (${n} өдөр): 80%-ийн хүрээ ${Math.round(100*a/n)}%, 95%-ийнх ${Math.round(100*b/n)}% таарсан.`:"Шалгахад өгөгдөл хүрэлцсэнгүй.";
+}
+async function run(){
+  try{
+    const bars=await load(), closed=bars.slice(0,-1), c=closed.map(x=>x.c);
+    const price=bars.at(-1).c, day=new Date().setUTCHours(0,0,0,0);
+    const prior=closed.filter(x=>x.t<day).at(-1).c;
+    const cone=[];
+    for(let h=1;h<=H;h++) cone.push(bands(c.slice(-3000),h).map(x=>prior*Math.exp(x)));
+    const [a,b,d,e]=cone[H-1];
+    const out=price<b||price>d?"\n⚠️ Ханш 80% хүрээнээс гарсан байна.":"";
+    document.getElementById("s").textContent=
+`Ханш: ${price.toFixed(2)} (өмнөх өдрийн хаалт ${prior.toFixed(2)})
+80% хүрээ: ${b.toFixed(2)} – ${d.toFixed(2)}
+95% хүрээ: ${a.toFixed(2)} – ${e.toFixed(2)}
+${test(c)}${out}`;
+    const show=bars.slice(-120), x=show.map(k=>new Date(k.t));
+    const xs=[...Array(H+1).keys()].map(h=>new Date(day+h*36e5));
+    const traces=[{type:"candlestick",name:"PAXG",x,open:show.map(k=>k.o),high:show.map(k=>k.h),low:show.map(k=>k.l),close:show.map(k=>k.c)}];
+    [["95% доод","#b4532a"],["80% доод","#e08a4a"],["80% дээд","#3f9e8f"],["95% дээд","#2b8577"]].forEach(([name,color],i)=>
+      traces.push({type:"scatter",mode:"lines",name,x:xs,y:[prior,...cone.map(r=>r[i])],line:{color}}));
+    const fg=getComputedStyle(document.body).color;
+    Plotly.react("c",traces,{margin:{l:45,r:10,t:10,b:30},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:fg},xaxis:{rangeslider:{visible:false}},legend:{orientation:"h"}},{responsive:true});
+  }catch(err){
+    document.getElementById("s").textContent="Өгөгдөл татаж чадсангүй: "+err.message+"\nИнтернэтээ шалгаад хуудсыг дахин ачаална уу.";
+  }
+}
+run(); setInterval(run,300000);
+</script>
+</html>

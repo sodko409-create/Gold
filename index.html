@@ -14,6 +14,7 @@ button.on{background:#2b8577;color:#fff}
 <h2 id="h">Өдрийн хүрээ</h2>
 <p><button data-m="PAXGUSDT">Алт (PAXG)</button> <button data-m="BTCUSDT">BTC</button></p>
 <p><button data-f="1h">1h</button> <button data-f="5m">5m</button></p>
+<p><button id="copy">📋 Дүнг хуулах</button></p>
 <h3>Трэнд</h3>
 <pre id="tr"></pre>
 <h3>Дохио</h3>
@@ -181,7 +182,7 @@ function calc(){
 }
 async function run(){
   const sym=market, tf=frame, id=++busy, label=sym=="BTCUSDT"?"BTC":"PAXG";
-  document.querySelectorAll("button").forEach(b=>b.className=b.dataset.m==sym||b.dataset.f==tf?"on":"");
+  document.querySelectorAll("button[data-m],button[data-f]").forEach(b=>b.className=b.dataset.m==sym||b.dataset.f==tf?"on":"");
   document.getElementById("h").textContent=label+": өдрийн хүрээ";
   try{
     const bars=await load(sym), fast=tf=="5m"?await load(sym,"5m",12):bars, closed=bars.slice(0,-1), c=closed.map(x=>x.c);
@@ -230,8 +231,14 @@ ${fib.slice(1,-1).map(([p,y])=>p+"% → "+y.toFixed(2)).join("\n")}`;
     document.getElementById("s").textContent="Өгөгдөл татаж чадсангүй: "+err.message+"\nИнтернэтээ шалгаад хуудсыг дахин ачаална уу.";
   }
 }
-document.querySelectorAll("button").forEach(b=>b.onclick=()=>{document.getElementById("tr").textContent="";if(b.dataset.f) frame=b.dataset.f; else market=b.dataset.m;document.getElementById("size").value=market=="BTCUSDT"?1:100;document.getElementById("dist").value="";calc();document.getElementById("k").textContent="";document.getElementById("g").textContent="";document.getElementById("s").textContent="Өгөгдөл татаж байна…";Plotly.purge("c");run();});
+document.querySelectorAll("button[data-m],button[data-f]").forEach(b=>b.onclick=()=>{document.getElementById("tr").textContent="";if(b.dataset.f) frame=b.dataset.f; else market=b.dataset.m;document.getElementById("size").value=market=="BTCUSDT"?1:100;document.getElementById("dist").value="";calc();document.getElementById("k").textContent="";document.getElementById("g").textContent="";document.getElementById("s").textContent="Өгөгдөл татаж байна…";Plotly.purge("c");run();});
 ["bal","risk","dist","size"].forEach(i=>document.getElementById(i).oninput=calc);
+document.getElementById("copy").onclick=async e=>{
+  const text="Доорх самбарын дүнг энгийн монголоор тайлбарла. Шинэ тоо бүү зохио.\n\n"+["h","tr","g","k","s"].map(i=>document.getElementById(i).textContent).join("\n\n");
+  try{ await navigator.clipboard.writeText(text); }
+  catch{ const t=document.createElement("textarea"); t.value=text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  e.target.textContent="✅ Хуулсан. Claude руу тавь";
+};
 run(); let tick=0; setInterval(()=>{if(frame=="5m"||++tick%5==0) run();},60000);
 </script>
 </html>

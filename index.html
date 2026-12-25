@@ -27,7 +27,7 @@ button.on{background:#2b8577;color:#fff}
 <h3>Хүрээ ба түвшин</h3>
 <pre id="s">Өгөгдөл татаж байна…</pre>
 <div id="c"></div>
-<p>Ягаан: FVG. Шар: order block. Цэнхэр шугам: liquidity.</p>
+<p>FVG: ягаан. OB (order block): шар. Liquidity: цэнхэр. BOS / CHoCH: бүтцийн эвдрэлт. EQ: Premium ба Discount-ийн зааг.</p>
 <p>PAXG нь алтанд холбосон токен, BTC нь BTCUSDT ханш тул брокерын XAUUSD, BTCUSD-ээс зөрнө. Дохио нь энгийн дүрмээс автоматаар гардаг бөгөөд ашиг баталгаажуулахгүй, санхүүгийн зөвлөгөө биш.</p>
 <script>
 const H=24, API="https://data-api.binance.vision/api/v3/klines?limit=1000&symbol=";
@@ -79,7 +79,20 @@ function structure(bars){
   const near=z=>z.sort((p,q)=>Math.abs((p.lo+p.hi)/2-price)-Math.abs((q.lo+q.hi)/2-price)).slice(0,3);
   const up=liq.filter(l=>l.d>0&&l.y>price).sort((p,q)=>p.y-q.y).slice(0,2);
   const down=liq.filter(l=>l.d<0&&l.y<price).sort((p,q)=>q.y-p.y).slice(0,2);
-  return {price,fvg:near(fvg),ob:near(ob),up,down};
+  // BOS: трэндийн дагуу эвдрэлт, CHoCH: эсрэг эвдрэлт (лааны хаалтаар)
+  const ev=[]; let sh=null, sl=null, dir=0;
+  for(let i=n-300;i<n;i++){
+    const j=i-5, w=b.slice(j-5,j+6);
+    if(b[j].h>=Math.max(...w.map(k=>k.h))) sh={y:b[j].h,t:b[j].t};
+    if(b[j].l<=Math.min(...w.map(k=>k.l))) sl={y:b[j].l,t:b[j].t};
+    for(const [d,p] of [[1,sh],[-1,sl]]){
+      if(!p||d*(b[i].c-p.y)<=0) continue;
+      ev.push({d,y:p.y,t0:p.t,t1:b[i].t,type:dir===-d?"CHoCH":"BOS"}); dir=d;
+      if(d>0) sh=null; else sl=null;
+    }
+  }
+  const r=b.slice(-100), eq=(Math.max(...r.map(k=>k.h))+Math.min(...r.map(k=>k.l)))/2;
+  return {price,fvg:near(fvg),ob:near(ob),up,down,ev:ev.slice(-4),eq};
 }
 // Өмнөх өгөгдөлд 24 цагийн дотор ийм зайд хэдэн удаа хүрсэн бэ
 function odds(b,level,price){
@@ -93,7 +106,8 @@ function odds(b,level,price){
 function describe(b,m){
   const z=q=>q.length?q.map(v=>`  ${v.d>0?"Өсөлтийн":"Уналтын"} ${v.lo.toFixed(2)} – ${v.hi.toFixed(2)}`).join("\n"):"  алга";
   const l=q=>q.length?q.map(v=>`  ${v.y.toFixed(2)} (${frame=="5m"?"2":"24"} цагт хүрэх ≈${odds(b,v.y,m.price)}%)`).join("\n"):"  ойрхон алга";
-  return `Дээд талын liquidity:\n${l(m.up)}\nДоод талын liquidity:\n${l(m.down)}\n\nНөхөгдөөгүй FVG:\n${z(m.fvg)}\n\nOrder block:\n${z(m.ob)}`;
+  const e=m.ev.at(-1);
+  return `Бүтэц: ${e?`сүүлийн ${e.type} ${e.d>0?"дээшээ 🟢":"доошоо 🔴"} (${e.y.toFixed(2)})`:"эвдрэлт алга"}\nБүс: ${m.price>m.eq?"Premium (үнэтэй тал)":"Discount (хямд тал)"}, тэнцвэр ${m.eq.toFixed(2)}\n\nДээд талын liquidity:\n${l(m.up)}\nДоод талын liquidity:\n${l(m.down)}\n\nНөхөгдөөгүй FVG:\n${z(m.fvg)}\n\nOrder block:\n${z(m.ob)}`;
 }
 function signals(b,cfg){
   const T=[]; let e50=b[0].c,e200=b[0].c,h4=b[0].c,d1=b[0].c,pos=null,free=0;
@@ -230,7 +244,17 @@ ${fib.slice(1,-1).map(([p,y])=>p+"% → "+y.toFixed(2)).join("\n")}`;
     const box=(q,color)=>q.forEach(v=>shapes.push({type:"rect",x0:new Date(v.t),x1:new Date(day+864e5),y0:v.lo,y1:v.hi,fillcolor:color,opacity:.2,line:{width:0}}));
     box(m.fvg,"#7a5cd0"); box(m.ob,"#d09a2a");
     [...m.up,...m.down].forEach(v=>shapes.push({type:"line",xref:"paper",x0:0,x1:1,y0:v.y,y1:v.y,line:{width:1.5,color:"#2a6fd0"}}));
-    Plotly.react("c",traces,{shapes,annotations,dragmode:false,margin:{l:45,r:92,t:10,b:30},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:fg},xaxis:{rangeslider:{visible:false}},legend:{orientation:"h"}},{responsive:true,displayModeBar:false});
+    const smc=[];
+    const show0=show[0].t;
+    m.ev.filter(e=>e.t1>=show0).forEach(e=>{
+      const color=e.d>0?"#2ec4a0":"#e8705a";
+      shapes.push({type:"line",x0:new Date(Math.max(e.t0,show0)),x1:new Date(e.t1),y0:e.y,y1:e.y,line:{color,width:1.5}});
+      smc.push({x:new Date(e.t1),y:e.y,text:e.type,showarrow:false,yshift:e.d*9,font:{size:11,color}});
+    });
+    [[m.fvg,"FVG","#b9a6ff"],[m.ob,"OB","#e8b85a"]].forEach(([q,text,color])=>q.forEach(v=>smc.push({x:new Date(Math.max(v.t,show0)),y:v.hi,text,showarrow:false,xanchor:"left",yshift:-7,font:{size:10,color}})));
+    shapes.push({type:"line",xref:"paper",x0:0,x1:1,y0:m.eq,y1:m.eq,line:{dash:"dashdot",width:1,color:"#b06ad0"}});
+    smc.push({xref:"paper",x:0,y:m.eq,text:"EQ",showarrow:false,xanchor:"left",yshift:8,font:{size:10,color:"#b06ad0"}});
+    Plotly.react("c",traces,{shapes,annotations:[...annotations,...smc],dragmode:false,margin:{l:45,r:92,t:10,b:30},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:fg},xaxis:{rangeslider:{visible:false}},legend:{orientation:"h"}},{responsive:true,displayModeBar:false});
   }catch(err){
     if(id!=busy) return;
     Plotly.purge("c");

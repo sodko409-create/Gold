@@ -1,278 +1,171 @@
 <!DOCTYPE html>
 <html lang="mn">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Алт & BTC Арилжааны Самбар Pro</title>
-  <style>
-    :root {
-      --bg: #0b1120;
-      --card: #151e32;
-      --border: #26334d;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --fvg: #f472b6;
-      --ob: #facc15;
-      --liq: #60a5fa;
-      --fib: #fb923c;
-      --green: #4ade80;
-      --red: #f87171;
-    }
-    * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      margin: 0;
-      padding: 12px;
-    }
-    .container { max-width: 760px; margin: 0 auto; }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      padding: 0 4px;
-    }
-    .header h1 { font-size: 1.15rem; margin: 0; }
-    .price-box { text-align: right; }
-    .price-big { font-size: 1.4rem; font-weight: 800; color: var(--accent); display: block; }
-    .status-dot { font-size: 0.72rem; color: var(--green); display: block; margin-top: 2px; }
-    .session-bar {
-      background: #1e293b;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.78rem;
-      margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-    .card h3 { margin: 0 0 8px 0; font-size: 0.82rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
-    button {
-      background: #23304a;
-      color: var(--text);
-      border: 1px solid #334466;
-      padding: 7px 10px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.82rem;
-      flex: 1;
-    }
-    button.active { background: var(--accent); color: #0b1120; border-color: var(--accent); }
-    button.copy-btn { width: 100%; background: #2563eb; border: none; color: white; padding: 11px; margin-top: 10px; font-size: 0.92rem; }
-    input {
-      width: 100%;
-      background: #0b1120;
-      border: 1px solid #334466;
-      color: white;
-      padding: 8px;
-      border-radius: 8px;
-      margin-top: 4px;
-      font-size: 0.95rem;
-    }
-    label { font-size: 0.78rem; color: var(--muted); display: block; }
-    canvas { width: 100%; height: 280px; display: block; border-radius: 8px; background: #0f172a; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .badge { padding: 5px 9px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; display: inline-block; }
-    .bull { background: rgba(74, 222, 128, 0.15); color: var(--green); }
-    .bear { background: rgba(248, 113, 113, 0.15); color: var(--red); }
-    .neutral { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
-    .target-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .t-box {
-      background: #0b1120;
-      border: 1px solid #26334d;
-      padding: 8px 10px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-    }
-    .t-box span { display: block; font-size: 0.72rem; color: var(--muted); }
-    .t-box strong { font-size: 0.98rem; }
-    .t-sl strong { color: var(--red); }
-    .t-tp strong { color: var(--green); }
-    .level-item { padding: 7px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 0.84rem; font-weight: 500; }
-    .fib-box { background: rgba(251, 146, 60, 0.14); border-left: 3px solid var(--fib); }
-    .fvg-box { background: rgba(244, 114, 182, 0.12); border-left: 3px solid var(--fvg); }
-    .ob-box { background: rgba(250, 204, 21, 0.12); border-left: 3px solid var(--ob); }
-    .liq-box { background: rgba(96, 165, 250, 0.12); border-left: 3px solid var(--liq); }
-    .lot-banner {
-      background: rgba(74, 222, 128, 0.12);
-      border: 1px solid rgba(74, 222, 128, 0.3);
-      padding: 10px;
-      border-radius: 8px;
-      margin-top: 10px;
-      text-align: center;
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--green);
-    }
-    .note { font-size: 0.75rem; color: var(--muted); line-height: 1.4; margin: 6px 0 0 0; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Алт & BTC Самбар Pro</title>
+<style>
+body{font-family:sans-serif;background:#0b1120;color:#f8fafc;margin:0;padding:12px}
+.box{max-width:700px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.price{font-size:1.4rem;font-weight:bold;color:#38bdf8}
+.card{background:#151e32;border:1px solid #26334d;border-radius:10px;padding:10px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row{display:flex;gap:4px}
+button{flex:1;background:#23304a;color:#fff;border:1px solid #334466;padding:7px;border-radius:6px;font-weight:bold;cursor:pointer}
+button.on{background:#38bdf8;color:#0b1120}
+.copy{width:100%;background:#2563eb;border:none;padding:10px;margin-top:8px}
+input{width:100%;box-sizing:border-box;background:#0b1120;border:1px solid #334466;color:#fff;padding:7px;border-radius:6px;margin-top:3px}
+label{font-size:12px;color:#94a3b8}
+canvas{width:100%;height:250px;background:#0f172a;border-radius:8px;display:block}
+.tag{padding:4px 8px;border-radius:5px;font-weight:bold;font-size:13px;display:inline-block}
+.up{background:#14532d;color:#4ade80}.dn{background:#7f1d1d;color:#f87171}.nt{background:#334155;color:#cbd5e1}
+.tbox{background:#0b1120;padding:7px;border-radius:6px;border:1px solid #26334d;font-size:13px}
+.lot{background:#14532d;color:#4ade80;padding:10px;border-radius:8px;text-align:center;font-weight:bold;margin-top:8px}
+</style>
 </head>
 <body>
-<div class="container">
-  <div class="header">
-    <div>
-      <h1>Алтны самбар Pro</h1>
-      <span id="apiStatus" class="status-dot">● Холбогдож байна...</span>
-    </div>
-    <div class="price-box">
-      <span id="livePrice" class="price-big">...</span>
-      <span id="offsetBadge" class="note">XM зөрүү: $0.00</span>
-    </div>
-  </div>
-
-  <div class="session-bar">
-    <span id="sessionText">🕒 Сесс шалгаж байна...</span>
-    <span id="fibZoneBadge" style="font-weight:700; color:#fb923c;">Fibo: -</span>
-  </div>
-
-  <div class="card controls">
-    <div>
-      <label>Хөрөнгө</label>
-      <div class="btn-group" id="symbolGroup">
-        <button class="active" data-val="PAXGUSDT">Алт (PAXG)</button>
-        <button data-val="BTCUSDT">BTC</button>
-      </div>
-    </div>
-    <div>
-      <label>Цагийн хүрээ</label>
-      <div class="btn-group" id="tfGroup">
-        <button class="active" data-val="1h">1h</button>
-        <button data-val="15m">15m</button>
-        <button data-val="5m">5m</button>
-      </div>
-    </div>
-    <div>
-      <label>Харах хүрээ</label>
-      <div class="btn-group" id="rangeGroup">
-        <button class="active" data-val="50">Ойрын</button>
-        <button data-val="100">Дунд</button>
-        <button data-val="200">Урт</button>
-      </div>
-    </div>
-    <div>
-      <label>XM зөрүү (+/- $)</label>
-      <input type="number" id="offsetInput" value="0" step="0.5" placeholder="Жнь: 8.5" />
-    </div>
-  </div>
-
-  <div class="card" style="padding: 8px;">
-    <canvas id="priceChart"></canvas>
-  </div>
-
-  <div class="card">
-    <div class="grid-2">
-      <div>
-        <h3>Трэнд</h3>
-        <div id="trendBox" class="badge neutral">Уншиж байна...</div>
-      </div>
-      <div>
-        <h3>Дохио (Fibo шүүлтүүртэй)</h3>
-        <div id="signalBox" class="badge neutral">Хүлээж байна...</div>
-      </div>
-    </div>
-
-    <div class="target-grid" id="targetGrid">
-      <div class="t-box"><span>Entry (Орох үнэ)</span><strong id="tEntry">-</strong></div>
-      <div class="t-box t-sl"><span>SL (Алдагдал зогсоох)</span><strong id="tSl">-</strong></div>
-      <div class="t-box t-tp"><span>TP 1 (1:1.5 Ашиг)</span><strong id="tTp1">-</strong></div>
-      <div class="t-box t-tp"><span>TP 2 (1:3 Ашиг)</span><strong id="tTp2">-</strong></div>
-      <div class="t-box t-tp" style="grid-column: span 2;"><span>TP 3 (Liquidity Зорилт)</span><strong id="tTp3">-</strong></div>
-    </div>
-
-    <button class="copy-btn" onclick="copyResult()">📋 Дохио, Target & Лотыг хуулах</button>
-  </div>
-
-  <div class="card">
-    <h3>SMC & Fibonacci Бүсүүд</h3>
-    <div id="smcLevels">Өгөгдөл татаж байна…</div>
-    <p class="note">Улбар шар: Fibo 50% | Ягаан: FVG | Шар: OB | Цэнхэр: Liquidity | Ногоон/Улаан: TP & SL</p>
-  </div>
-
-  <div class="card">
-    <h3>XM Эрсдэлийн тооцоолуур</h3>
-    <div class="grid-2">
-      <div>
-        <label>Дансны үлдэгдэл ($)</label>
-        <input type="number" id="balance" value="1000" />
-      </div>
-      <div>
-        <label>Эрсдэл (%)</label>
-        <input type="number" id="riskPct" value="1" step="0.1" />
-      </div>
-      <div>
-        <label>SL зай ($ - автоматаар татна)</label>
-        <input type="number" id="slDist" value="5" step="0.1" />
-      </div>
-      <div>
-        <label>1 лот (Алт 100, Micro 1)</label>
-        <input type="number" id="contractSize" value="100" />
-      </div>
-    </div>
-    <div id="lotResult" class="lot-banner">Санал болгох лот: 0.02 ($10.00)</div>
-  </div>
-
-  <p class="note" style="text-align:center;">
-    PAXG болон BTCUSDT ханш дээр XM зөрүүг тааруулж ашиглана уу. Автомат шинжилгээ нь санхүүгийн зөвлөгөө биш.
-  </p>
+<div class="box">
+<div class="top">
+<div><b>Алтны Самбар Pro (Шинэ)</b><br><small id="st" style="color:#4ade80">Холбогдож байна...</small></div>
+<div style="text-align:right"><span id="pr" class="price">...</span><br><small id="fibTxt" style="color:#fb923c">Fibo 50%: -</small></div>
 </div>
-
+<div class="card grid">
+<div><label>Хөрөнгө</label><div class="row" id="gSym"><button class="on" data-v="PAXGUSDT">Алт</button><button data-v="BTCUSDT">BTC</button></div></div>
+<div><label>Хугацаа</label><div class="row" id="gTf"><button class="on" data-v="1h">1h</button><button data-v="15m">15m</button><button data-v="5m">5m</button></div></div>
+<div><label>Хүрээ</label><div class="row" id="gLim"><button class="on" data-v="50">50</button><button data-v="100">100</button></div></div>
+<div><label>XM зөрүү ($)</label><input type="number" id="off" value="0" step="0.5"></div>
+</div>
+<div class="card" style="padding:6px"><canvas id="cv"></canvas></div>
+<div class="card">
+<div class="grid" style="margin-bottom:8px">
+<div><label>Трэнд: </label><span id="tr" class="tag nt">...</span></div>
+<div><label>Дохио: </label><span id="sg" class="tag nt">...</span></div>
+</div>
+<div class="grid">
+<div class="tbox">Entry: <b id="e">-</b></div>
+<div class="tbox" style="color:#f87171">SL: <b id="sl">-</b></div>
+<div class="tbox" style="color:#4ade80">TP1 (1:1.5): <b id="tp1">-</b></div>
+<div class="tbox" style="color:#4ade80">TP2 (1:3): <b id="tp2">-</b></div>
+<div class="tbox" style="color:#4ade80;grid-column:span 2">TP3 (Liq): <b id="tp3">-</b></div>
+</div>
+<button class="copy" onclick="cp()">📋 Хуулах</button>
+</div>
+<div class="card">
+<div class="grid">
+<div><label>Данс ($)</label><input type="number" id="bal" value="1000"></div>
+<div><label>Эрсдэл (%)</label><input type="number" id="rsk" value="1" step="0.1"></div>
+<div><label>SL зай ($)</label><input type="number" id="sld" value="5" step="0.1"></div>
+<div><label>1 лот (Алт 100)</label><input type="number" id="csz" value="100"></div>
+</div>
+<div id="lot" class="lot">Лот: 0.02 ($10.00)</div>
+</div>
+</div>
 <script>
-  const state = {
-    symbol: 'PAXGUSDT',
-    interval: '1h',
-    limit: 50,
-    offset: parseFloat(localStorage.getItem('xm_offset')) || 0,
-    lastData: null
-  };
-
-  document.getElementById('offsetInput').value = state.offset;
-  if (localStorage.getItem('xm_balance')) document.getElementById('balance').value = localStorage.getItem('xm_balance');
-  if (localStorage.getItem('xm_risk')) document.getElementById('riskPct').value = localStorage.getItem('xm_risk');
-  if (localStorage.getItem('xm_contract')) document.getElementById('contractSize').value = localStorage.getItem('xm_contract');
-
-  function updateSession() {
-    const now = new Date();
-    const ubHour = (now.getUTCHours() + 8) % 24;
-    const el = document.getElementById('sessionText');
-    if (ubHour >= 20 || ubHour < 1) {
-      el.textContent = '🔥 Лондон + Нью-Йорк (Хамгийн идэвхтэй)';
-      el.style.color = '#4ade80';
-    } else if (ubHour >= 15 && ubHour < 20) {
-      el.textContent = '🟢 Лондон сесс (Идэвхтэй)';
-      el.style.color = '#38bdf8';
-    } else if (ubHour >= 1 && ubHour < 4) {
-      el.textContent = '🟢 Нью-Йорк сесс';
-      el.style.color = '#38bdf8';
-    } else {
-      el.textContent = '🟡 Азийн сесс (Хөдөлгөөн бага)';
-      el.style.color = '#facc15';
-    }
+const S = { sym: 'PAXGUSDT', tf: '1h', lim: 50, off: 0, data: null };
+function bind(id, k) {
+  document.querySelectorAll('#' + id + ' button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      S[k] = b.dataset.v;
+      if (k === 'sym') { document.getElementById('csz').value = S.sym === 'PAXGUSDT' ? 100 : 1; lot(); }
+      load();
+    };
+  });
+}
+bind('gSym', 'sym'); bind('gTf', 'tf'); bind('gLim', 'lim');
+document.getElementById('off').oninput = e => { S.off = +e.target.value || 0; if (S.data) run(S.data); };
+['bal', 'rsk', 'sld', 'csz'].forEach(i => document.getElementById(i).oninput = lot);
+async function load() {
+  const st = document.getElementById('st');
+  try {
+    const r = await fetch('https://binance.com' + S.sym + '&interval=' + S.tf + '&limit=' + S.lim);
+    const d = await r.json();
+    S.data = d.map(x => ({ o: +x[1], h: +x[2], l: +x[3], c: +x[4] }));
+    st.textContent = '● Амьд (Binance)'; st.style.color = '#4ade80';
+    run(S.data);
+  } catch (e) {
+    try {
+      const iv = S.tf === '1h' ? '60' : S.tf === '15m' ? '15' : '5';
+      const r2 = await fetch('https://bybit.com' + S.sym + '&interval=' + iv + '&limit=' + S.lim);
+      const d2 = await r2.json();
+      S.data = d2.result.list.reverse().map(x => ({ o: +x[1], h: +x[2], l: +x[3], c: +x[4] }));
+      st.textContent = '● Амьд (Bybit)'; st.style.color = '#4ade80';
+      run(S.data);
+    } catch (e2) { st.textContent = '● Холболт алдаатай'; st.style.color = '#f87171'; }
   }
-  updateSession();
-
-  function setupButtons(groupId, key, callback) {
-    document.querySelectorAll('#' + groupId + ' button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#' + groupId + ' button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state[key] = btn.dataset.val;
-        if (key === 'symbol') {
+}
+function run(raw) {
+  const a = raw.map(x => ({ o: x.o + S.off, h: x.h + S.off, l: x.l + S.off, c: x.c + S.off }));
+  const last = a[a.length - 1], first = a[0];
+  const hi = Math.max(...a.map(x => x.h)), lo = Math.min(...a.map(x => x.l));
+  const f50 = +((hi + lo) / 2).toFixed(2);
+  const bull = last.c > first.c, bear = last.c < first.c;
+  const disc = last.c <= f50;
+  document.getElementById('pr').textContent = '$' + last.c.toFixed(2);
+  document.getElementById('fibTxt').textContent = (disc ? 'Discount (<50%: $' : 'Premium (>50%: $') + f50 + ')';
+  const tr = document.getElementById('tr');
+  tr.className = 'tag ' + (bull ? 'up' : bear ? 'dn' : 'nt');
+  tr.textContent = bull ? 'ӨСӨХ' : bear ? 'УНАХ' : 'ХАЖУУГИЙН';
+  const slR = Math.max(+((hi - lo) / 8).toFixed(2), 1.5);
+  document.getElementById('sld').value = slR; lot();
+  const sg = document.getElementById('sg');
+  const lines = [{ p: f50, c: '#fb923c', t: '50%' }];
+  const en = last.c;
+  if (bull) {
+    const sl = +(en - slR).toFixed(2), t1 = +(en + slR * 1.5).toFixed(2), t2 = +(en + slR * 3).toFixed(2), t3 = hi > t1 ? +hi.toFixed(2) : +(en + slR * 4).toFixed(2);
+    sg.className = 'tag up'; sg.textContent = disc ? 'BUY (Fibo OK)' : 'BUY (50% хүлээ)';
+    document.getElementById('e').textContent = '$' + en.toFixed(2);
+    document.getElementById('sl').textContent = '$' + sl;
+    document.getElementById('tp1').textContent = '$' + t1;
+    document.getElementById('tp2').textContent = '$' + t2;
+    document.getElementById('tp3').textContent = '$' + t3;
+    lines.push({ p: sl, c: '#f87171', t: 'SL' }, { p: t1, c: '#4ade80', t: 'TP1' }, { p: t2, c: '#4ade80', t: 'TP2' }, { p: t3, c: '#4ade80', t: 'TP3' });
+  } else if (bear) {
+    const sl = +(en + slR).toFixed(2), t1 = +(en - slR * 1.5).toFixed(2), t2 = +(en - slR * 3).toFixed(2), t3 = lo < t1 ? +lo.toFixed(2) : +(en - slR * 4).toFixed(2);
+    sg.className = 'tag dn'; sg.textContent = !disc ? 'SELL (Fibo OK)' : 'SELL (50% хүлээ)';
+    document.getElementById('e').textContent = '$' + en.toFixed(2);
+    document.getElementById('sl').textContent = '$' + sl;
+    document.getElementById('tp1').textContent = '$' + t1;
+    document.getElementById('tp2').textContent = '$' + t2;
+    document.getElementById('tp3').textContent = '$' + t3;
+    lines.push({ p: sl, c: '#f87171', t: 'SL' }, { p: t1, c: '#4ade80', t: 'TP1' }, { p: t2, c: '#4ade80', t: 'TP2' }, { p: t3, c: '#4ade80', t: 'TP3' });
+  }
+  draw(a, lines, hi, lo);
+}
+function draw(a, lines, hi, lo) {
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  cv.width = cv.offsetWidth * 2; cv.height = 500; ctx.scale(2, 2);
+  const w = cv.offsetWidth - 50, h = 230, sp = (hi - lo) || 1;
+  const y = p => 10 + ((hi - p) / sp) * h;
+  ctx.clearRect(0, 0, w + 50, 250);
+  const st = w / a.length;
+  a.forEach((c, i) => {
+    const x = i * st + st / 2, up = c.c >= c.o;
+    ctx.strokeStyle = ctx.fillStyle = up ? '#4ade80' : '#f87171';
+    ctx.beginPath(); ctx.moveTo(x, y(c.h)); ctx.lineTo(x, y(c.l)); ctx.stroke();
+    ctx.fillRect(x - st * 0.3, Math.min(y(c.o), y(c.c)), st * 0.6, Math.max(Math.abs(y(c.c) - y(c.o)), 1.5));
+  });
+  lines.forEach(l => {
+    if (l.p > hi || l.p < lo) return;
+    const yy = y(l.p);
+    ctx.strokeStyle = ctx.fillStyle = l.c;
+    ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy); ctx.stroke();
+    ctx.font = 'bold 10px sans-serif'; ctx.fillText(l.t, w + 4, yy + 3);
+  });
+}
+function lot() {
+  const b = +document.getElementById('bal').value || 0, r = +document.getElementById('rsk').value || 0;
+  const s = +document.getElementById('sld').value || 0, c = +document.getElementById('csz').value || 1;
+  const m = b * (r / 100), l = (s > 0 && c > 0) ? m / (s * c) : 0;
+  document.getElementById('lot').textContent = 'Лот: ' + l.toFixed(2) + ' (Эрсдэл: $' + m.toFixed(2) + ')';
+}
+function cp() {
+  const t = S.sym + ' ' + document.getElementById('sg').textContent + '\nEntry: ' + document.getElementById('e').textContent + '\nSL: ' + document.getElementById('sl').textContent + '\nTP1: ' + document.getElementById('tp1').textContent + '\nTP2: ' + document.getElementById('tp2').textContent + '\nTP3: ' + document.getElementById('tp3').textContent + '\n' + document.getElementById('lot').textContent;
+  navigator.clipboard.writeText(t); alert('Хууллаа!');
+}
+lot(); load(); setInterval(load, 10000);
+</script>
+</body>
+</html>

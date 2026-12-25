@@ -3,169 +3,210 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Алт & BTC Самбар Pro</title>
+<title>Алт & BTC Арилжааны Самбар</title>
 <style>
-body{font-family:sans-serif;background:#0b1120;color:#f8fafc;margin:0;padding:12px}
-.box{max-width:700px;margin:auto}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.price{font-size:1.4rem;font-weight:bold;color:#38bdf8}
-.card{background:#151e32;border:1px solid #26334d;border-radius:10px;padding:10px;margin-bottom:10px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.row{display:flex;gap:4px}
-button{flex:1;background:#23304a;color:#fff;border:1px solid #334466;padding:7px;border-radius:6px;font-weight:bold;cursor:pointer}
-button.on{background:#38bdf8;color:#0b1120}
-.copy{width:100%;background:#2563eb;border:none;padding:10px;margin-top:8px}
-input{width:100%;box-sizing:border-box;background:#0b1120;border:1px solid #334466;color:#fff;padding:7px;border-radius:6px;margin-top:3px}
-label{font-size:12px;color:#94a3b8}
-canvas{width:100%;height:250px;background:#0f172a;border-radius:8px;display:block}
-.tag{padding:4px 8px;border-radius:5px;font-weight:bold;font-size:13px;display:inline-block}
-.up{background:#14532d;color:#4ade80}.dn{background:#7f1d1d;color:#f87171}.nt{background:#334155;color:#cbd5e1}
-.tbox{background:#0b1120;padding:7px;border-radius:6px;border:1px solid #26334d;font-size:13px}
-.lot{background:#14532d;color:#4ade80;padding:10px;border-radius:8px;text-align:center;font-weight:bold;margin-top:8px}
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 14px; }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .price { font-size: 1.5rem; font-weight: 800; color: #38bdf8; }
+  .box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btns { display: flex; gap: 5px; margin-top: 4px; }
+  button { flex: 1; background: #334155; color: #fff; border: none; padding: 8px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  button.act { background: #38bdf8; color: #0f172a; }
+  .copy { width: 100%; background: #2563eb; margin-top: 10px; padding: 11px; font-size: 0.95rem; }
+  input { width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #475569; color: #fff; padding: 8px; border-radius: 8px; margin-top: 4px; }
+  label { font-size: 12px; color: #94a3b8; }
+  canvas { width: 100%; height: 240px; background: #0b1120; border-radius: 8px; display: block; }
+  .badge { padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 13px; display: inline-block; }
+  .bull { background: #14532d; color: #4ade80; }
+  .bear { background: #7f1d1d; color: #f87171; }
+  .flat { background: #334155; color: #cbd5e1; }
+  .item { background: #0f172a; padding: 8px; border-radius: 8px; border: 1px solid #334155; font-size: 13px; }
+  .lotbox { background: #14532d; color: #4ade80; padding: 11px; border-radius: 8px; text-align: center; font-weight: bold; margin-top: 10px; }
 </style>
 </head>
 <body>
-<div class="box">
-<div class="top">
-<div><b>Алтны Самбар Pro (Шинэ)</b><br><small id="st" style="color:#4ade80">Холбогдож байна...</small></div>
-<div style="text-align:right"><span id="pr" class="price">...</span><br><small id="fibTxt" style="color:#fb923c">Fibo 50%: -</small></div>
+<div class="wrap">
+  <div class="head">
+    <div><b style="font-size:1.1rem">Алтны Самбар Pro</b><br><small id="status" style="color:#4ade80">Холбогдож байна...</small></div>
+    <div style="text-align:right"><span id="price" class="price">...</span><br><small id="fibo" style="color:#fb923c">Fibo 50%: -</small></div>
+  </div>
+
+  <div class="box grid">
+    <div><label>Хөрөнгө</label><div class="btns" id="symG"><button class="act" data-v="PAXGUSDT">Алт</button><button data-v="BTCUSDT">BTC</button></div></div>
+    <div><label>Цагийн хүрээ</label><div class="btns" id="tfG"><button class="act" data-v="1h">1h</button><button data-v="15m">15m</button><button data-v="5m">5m</button></div></div>
+    <div><label>Лааны тоо</label><div class="btns" id="limG"><button class="act" data-v="50">50</button><button data-v="100">100</button></div></div>
+    <div><label>XM зөрүү (+/- $)</label><input type="number" id="offset" value="0" step="0.5"></div>
+  </div>
+
+  <div class="box" style="padding:8px"><canvas id="chart"></canvas></div>
+
+  <div class="box">
+    <div class="grid" style="margin-bottom:10px">
+      <div><label>Трэнд: </label><span id="trend" class="badge flat">...</span></div>
+      <div><label>Дохио: </label><span id="sig" class="badge flat">...</span></div>
+    </div>
+    <div class="grid">
+      <div class="item">Entry: <b id="vEntry">-</b></div>
+      <div class="item" style="color:#f87171">SL: <b id="vSl">-</b></div>
+      <div class="item" style="color:#4ade80">TP1 (1:1.5): <b id="vTp1">-</b></div>
+      <div class="item" style="color:#4ade80">TP2 (1:3): <b id="vTp2">-</b></div>
+      <div class="item" style="color:#4ade80;grid-column:span 2">TP3 (Liquidity): <b id="vTp3">-</b></div>
+    </div>
+    <button class="copy" onclick="copyText()">📋 Дүнг хуулах</button>
+  </div>
+
+  <div class="box">
+    <div class="grid">
+      <div><label>Данс ($)</label><input type="number" id="bal" value="1000"></div>
+      <div><label>Эрсдэл (%)</label><input type="number" id="risk" value="1" step="0.1"></div>
+      <div><label>SL зай ($)</label><input type="number" id="sld" value="5" step="0.1"></div>
+      <div><label>1 лот (Алт 100, Micro 1)</label><input type="number" id="size" value="100"></div>
+    </div>
+    <div id="lotOut" class="lotbox">Лот: 0.02 (Эрсдэл: $10.00)</div>
+  </div>
 </div>
-<div class="card grid">
-<div><label>Хөрөнгө</label><div class="row" id="gSym"><button class="on" data-v="PAXGUSDT">Алт</button><button data-v="BTCUSDT">BTC</button></div></div>
-<div><label>Хугацаа</label><div class="row" id="gTf"><button class="on" data-v="1h">1h</button><button data-v="15m">15m</button><button data-v="5m">5m</button></div></div>
-<div><label>Хүрээ</label><div class="row" id="gLim"><button class="on" data-v="50">50</button><button data-v="100">100</button></div></div>
-<div><label>XM зөрүү ($)</label><input type="number" id="off" value="0" step="0.5"></div>
-</div>
-<div class="card" style="padding:6px"><canvas id="cv"></canvas></div>
-<div class="card">
-<div class="grid" style="margin-bottom:8px">
-<div><label>Трэнд: </label><span id="tr" class="tag nt">...</span></div>
-<div><label>Дохио: </label><span id="sg" class="tag nt">...</span></div>
-</div>
-<div class="grid">
-<div class="tbox">Entry: <b id="e">-</b></div>
-<div class="tbox" style="color:#f87171">SL: <b id="sl">-</b></div>
-<div class="tbox" style="color:#4ade80">TP1 (1:1.5): <b id="tp1">-</b></div>
-<div class="tbox" style="color:#4ade80">TP2 (1:3): <b id="tp2">-</b></div>
-<div class="tbox" style="color:#4ade80;grid-column:span 2">TP3 (Liq): <b id="tp3">-</b></div>
-</div>
-<button class="copy" onclick="cp()">📋 Хуулах</button>
-</div>
-<div class="card">
-<div class="grid">
-<div><label>Данс ($)</label><input type="number" id="bal" value="1000"></div>
-<div><label>Эрсдэл (%)</label><input type="number" id="rsk" value="1" step="0.1"></div>
-<div><label>SL зай ($)</label><input type="number" id="sld" value="5" step="0.1"></div>
-<div><label>1 лот (Алт 100)</label><input type="number" id="csz" value="100"></div>
-</div>
-<div id="lot" class="lot">Лот: 0.02 ($10.00)</div>
-</div>
-</div>
+
 <script>
-const S = { sym: 'PAXGUSDT', tf: '1h', lim: 50, off: 0, data: null };
-function bind(id, k) {
-  document.querySelectorAll('#' + id + ' button').forEach(b => {
-    b.onclick = () => {
-      document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.remove('on'));
-      b.classList.add('on');
-      S[k] = b.dataset.v;
-      if (k === 'sym') { document.getElementById('csz').value = S.sym === 'PAXGUSDT' ? 100 : 1; lot(); }
-      load();
+const cfg = { sym: 'PAXGUSDT', tf: '1h', lim: 50, off: 0, raw: null };
+
+function setGroup(id, key) {
+  document.querySelectorAll('#' + id + ' button').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.remove('act'));
+      btn.classList.add('act');
+      cfg[key] = btn.dataset.v;
+      if (key === 'sym') {
+        document.getElementById('size').value = cfg.sym === 'PAXGUSDT' ? 100 : 1;
+        calcLot();
+      }
+      fetchData();
     };
   });
 }
-bind('gSym', 'sym'); bind('gTf', 'tf'); bind('gLim', 'lim');
-document.getElementById('off').oninput = e => { S.off = +e.target.value || 0; if (S.data) run(S.data); };
-['bal', 'rsk', 'sld', 'csz'].forEach(i => document.getElementById(i).oninput = lot);
-async function load() {
-  const st = document.getElementById('st');
+setGroup('symG', 'sym');
+setGroup('tfG', 'tf');
+setGroup('limG', 'lim');
+
+document.getElementById('offset').oninput = e => {
+  cfg.off = parseFloat(e.target.value) || 0;
+  if (cfg.raw) process(cfg.raw);
+};
+new Array('bal', 'risk', 'sld', 'size').forEach(id => {
+  document.getElementById(id).oninput = calcLot;
+});
+
+async function fetchData() {
+  const st = document.getElementById('status');
+  const p = String.fromCharCode(104,116,116,112,115,58,47,47);
   try {
-    const r = await fetch('https://binance.com' + S.sym + '&interval=' + S.tf + '&limit=' + S.lim);
-    const d = await r.json();
-    S.data = d.map(x => ({ o: +x[1], h: +x[2], l: +x[3], c: +x[4] }));
-    st.textContent = '● Амьд (Binance)'; st.style.color = '#4ade80';
-    run(S.data);
-  } catch (e) {
+    const u1 = p + 'https://binance.com' + cfg.sym + '&interval=' + cfg.tf + '&limit=' + cfg.lim;
+    const r1 = await fetch(u1);
+    const d1 = await r1.json();
+    cfg.raw = d1.map(k => ({ o: +k.at(1), h: +k.at(2), l: +k.at(3), c: +k.at(4) }));
+    st.textContent = '● Амьд (Binance)';
+    st.style.color = '#4ade80';
+    process(cfg.raw);
+  } catch (e1) {
     try {
-      const iv = S.tf === '1h' ? '60' : S.tf === '15m' ? '15' : '5';
-      const r2 = await fetch('https://bybit.com' + S.sym + '&interval=' + iv + '&limit=' + S.lim);
+      const iv = cfg.tf === '1h' ? '60' : cfg.tf === '15m' ? '15' : '5';
+      const u2 = p + 'https://bybit.com' + cfg.sym + '&interval=' + iv + '&limit=' + cfg.lim;
+      const r2 = await fetch(u2);
       const d2 = await r2.json();
-      S.data = d2.result.list.reverse().map(x => ({ o: +x[1], h: +x[2], l: +x[3], c: +x[4] }));
-      st.textContent = '● Амьд (Bybit)'; st.style.color = '#4ade80';
-      run(S.data);
-    } catch (e2) { st.textContent = '● Холболт алдаатай'; st.style.color = '#f87171'; }
+      cfg.raw = d2.result.list.reverse().map(k => ({ o: +k.at(1), h: +k.at(2), l: +k.at(3), c: +k.at(4) }));
+      st.textContent = '● Амьд (Bybit)';
+      st.style.color = '#4ade80';
+      process(cfg.raw);
+    } catch (e2) {
+      st.textContent = '● Холболт амжилтгүй';
+      st.style.color = '#f87171';
+    }
   }
 }
-function run(raw) {
-  const a = raw.map(x => ({ o: x.o + S.off, h: x.h + S.off, l: x.l + S.off, c: x.c + S.off }));
-  const last = a[a.length - 1], first = a[0];
+
+function process(list) {
+  const a = list.map(x => ({ o: x.o + cfg.off, h: x.h + cfg.off, l: x.l + cfg.off, c: x.c + cfg.off }));
+  const last = a.at(-1), first = a.at(0);
   const hi = Math.max(...a.map(x => x.h)), lo = Math.min(...a.map(x => x.l));
   const f50 = +((hi + lo) / 2).toFixed(2);
   const bull = last.c > first.c, bear = last.c < first.c;
   const disc = last.c <= f50;
-  document.getElementById('pr').textContent = '$' + last.c.toFixed(2);
-  document.getElementById('fibTxt').textContent = (disc ? 'Discount (<50%: $' : 'Premium (>50%: $') + f50 + ')';
-  const tr = document.getElementById('tr');
-  tr.className = 'tag ' + (bull ? 'up' : bear ? 'dn' : 'nt');
+
+  document.getElementById('price').textContent = '$' + last.c.toFixed(2);
+  document.getElementById('fibo').textContent = (disc ? 'Discount (<50%: $' : 'Premium (>50%: $') + f50 + ')';
+
+  const tr = document.getElementById('trend');
+  tr.className = 'badge ' + (bull ? 'bull' : bear ? 'bear' : 'flat');
   tr.textContent = bull ? 'ӨСӨХ' : bear ? 'УНАХ' : 'ХАЖУУГИЙН';
+
   const slR = Math.max(+((hi - lo) / 8).toFixed(2), 1.5);
-  document.getElementById('sld').value = slR; lot();
-  const sg = document.getElementById('sg');
-  const lines = [{ p: f50, c: '#fb923c', t: '50%' }];
+  document.getElementById('sld').value = slR;
+  calcLot();
+
+  const sg = document.getElementById('sig');
+  const lines = new Array({ p: f50, c: '#fb923c', t: '50%' });
   const en = last.c;
+
   if (bull) {
-    const sl = +(en - slR).toFixed(2), t1 = +(en + slR * 1.5).toFixed(2), t2 = +(en + slR * 3).toFixed(2), t3 = hi > t1 ? +hi.toFixed(2) : +(en + slR * 4).toFixed(2);
-    sg.className = 'tag up'; sg.textContent = disc ? 'BUY (Fibo OK)' : 'BUY (50% хүлээ)';
-    document.getElementById('e').textContent = '$' + en.toFixed(2);
-    document.getElementById('sl').textContent = '$' + sl;
-    document.getElementById('tp1').textContent = '$' + t1;
-    document.getElementById('tp2').textContent = '$' + t2;
-    document.getElementById('tp3').textContent = '$' + t3;
+    const sl = +(en - slR).toFixed(2);
+    const t1 = +(en + slR * 1.5).toFixed(2);
+    const t2 = +(en + slR * 3).toFixed(2);
+    const t3 = hi > t1 ? +hi.toFixed(2) : +(en + slR * 4).toFixed(2);
+    sg.className = 'badge bull';
+    sg.textContent = disc ? 'BUY (Fibo OK)' : 'BUY (50% хүлээ)';
+    document.getElementById('vEntry').textContent = '$' + en.toFixed(2);
+    document.getElementById('vSl').textContent = '$' + sl;
+    document.getElementById('vTp1').textContent = '$' + t1;
+    document.getElementById('vTp2').textContent = '$' + t2;
+    document.getElementById('vTp3').textContent = '$' + t3;
     lines.push({ p: sl, c: '#f87171', t: 'SL' }, { p: t1, c: '#4ade80', t: 'TP1' }, { p: t2, c: '#4ade80', t: 'TP2' }, { p: t3, c: '#4ade80', t: 'TP3' });
   } else if (bear) {
-    const sl = +(en + slR).toFixed(2), t1 = +(en - slR * 1.5).toFixed(2), t2 = +(en - slR * 3).toFixed(2), t3 = lo < t1 ? +lo.toFixed(2) : +(en - slR * 4).toFixed(2);
-    sg.className = 'tag dn'; sg.textContent = !disc ? 'SELL (Fibo OK)' : 'SELL (50% хүлээ)';
-    document.getElementById('e').textContent = '$' + en.toFixed(2);
-    document.getElementById('sl').textContent = '$' + sl;
-    document.getElementById('tp1').textContent = '$' + t1;
-    document.getElementById('tp2').textContent = '$' + t2;
-    document.getElementById('tp3').textContent = '$' + t3;
+    const sl = +(en + slR).toFixed(2);
+    const t1 = +(en - slR * 1.5).toFixed(2);
+    const t2 = +(en - slR * 3).toFixed(2);
+    const t3 = lo < t1 ? +lo.toFixed(2) : +(en - slR * 4).toFixed(2);
+    sg.className = 'badge bear';
+    sg.textContent = !disc ? 'SELL (Fibo OK)' : 'SELL (50% хүлээ)';
+    document.getElementById('vEntry').textContent = '$' + en.toFixed(2);
+    document.getElementById('vSl').textContent = '$' + sl;
+    document.getElementById('vTp1').textContent = '$' + t1;
+    document.getElementById('vTp2').textContent = '$' + t2;
+    document.getElementById('vTp3').textContent = '$' + t3;
     lines.push({ p: sl, c: '#f87171', t: 'SL' }, { p: t1, c: '#4ade80', t: 'TP1' }, { p: t2, c: '#4ade80', t: 'TP2' }, { p: t3, c: '#4ade80', t: 'TP3' });
   }
-  draw(a, lines, hi, lo);
+  renderChart(a, lines, hi, lo);
 }
-function draw(a, lines, hi, lo) {
-  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-  cv.width = cv.offsetWidth * 2; cv.height = 500; ctx.scale(2, 2);
-  const w = cv.offsetWidth - 50, h = 230, sp = (hi - lo) || 1;
-  const y = p => 10 + ((hi - p) / sp) * h;
-  ctx.clearRect(0, 0, w + 50, 250);
+
+function renderChart(a, lines, hi, lo) {
+  const cv = document.getElementById('chart');
+  const ctx = cv.getContext('2d');
+  cv.width = cv.offsetWidth * 2;
+  cv.height = 480;
+  ctx.scale(2, 2);
+  const w = cv.offsetWidth - 52, h = 220, sp = (hi - lo) || 1;
+  const getY = p => 10 + ((hi - p) / sp) * h;
+  ctx.clearRect(0, 0, w + 52, 240);
+
   const st = w / a.length;
   a.forEach((c, i) => {
     const x = i * st + st / 2, up = c.c >= c.o;
     ctx.strokeStyle = ctx.fillStyle = up ? '#4ade80' : '#f87171';
-    ctx.beginPath(); ctx.moveTo(x, y(c.h)); ctx.lineTo(x, y(c.l)); ctx.stroke();
-    ctx.fillRect(x - st * 0.3, Math.min(y(c.o), y(c.c)), st * 0.6, Math.max(Math.abs(y(c.c) - y(c.o)), 1.5));
+    ctx.beginPath(); ctx.moveTo(x, getY(c.h)); ctx.lineTo(x, getY(c.l)); ctx.stroke();
+    ctx.fillRect(x - st * 0.3, Math.min(getY(c.o), getY(c.c)), st * 0.6, Math.max(Math.abs(getY(c.c) - getY(c.o)), 1.5));
   });
+
   lines.forEach(l => {
     if (l.p > hi || l.p < lo) return;
-    const yy = y(l.p);
+    const yy = getY(l.p);
     ctx.strokeStyle = ctx.fillStyle = l.c;
     ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy); ctx.stroke();
-    ctx.font = 'bold 10px sans-serif'; ctx.fillText(l.t, w + 4, yy + 3);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(l.t, w + 4, yy + 3);
   });
 }
-function lot() {
-  const b = +document.getElementById('bal').value || 0, r = +document.getElementById('rsk').value || 0;
-  const s = +document.getElementById('sld').value || 0, c = +document.getElementById('csz').value || 1;
-  const m = b * (r / 100), l = (s > 0 && c > 0) ? m / (s * c) : 0;
-  document.getElementById('lot').textContent = 'Лот: ' + l.toFixed(2) + ' (Эрсдэл: $' + m.toFixed(2) + ')';
-}
-function cp() {
-  const t = S.sym + ' ' + document.getElementById('sg').textContent + '\nEntry: ' + document.getElementById('e').textContent + '\nSL: ' + document.getElementById('sl').textContent + '\nTP1: ' + document.getElementById('tp1').textContent + '\nTP2: ' + document.getElementById('tp2').textContent + '\nTP3: ' + document.getElementById('tp3').textContent + '\n' + document.getElementById('lot').textContent;
-  navigator.clipboard.writeText(t); alert('Хууллаа!');
-}
-lot(); load(); setInterval(load, 10000);
-</script>
-</body>
-</html>
+
+function calcLot() {
+  const b = +document.getElementById('bal').value || 0;
+  const r = +document.getElementById('risk').value || 0;
+  const s = +document.getElementById('sld').value || 0;

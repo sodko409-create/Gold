@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="mn"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Алтны самбар</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:#f7f9fb;--fg:#172033}
+@media (prefers-color-scheme:dark){:root{--bg:#141b29;--fg:#e8edf5}}
+body{font-family:system-ui;background:var(--bg);color:var(--fg);margin:16px}
+button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #888;background:transparent;color:var(--fg)}input{font:inherit;padding:6px;width:12em}
+button.on{background:#2b8577;color:#fff}
+#c{height:65vh;min-height:380px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}
+</style>
+<h2 id="h">Өдрийн хүрээ</h2>
+<p><button data-m="PAXGUSDT">Алт (PAXG)</button> <button data-m="BTCUSDT">BTC</button></p>
+<p><button data-f="1h">1h</button> <button data-f="5m">5m</button></p>
+<h3>Трэнд</h3>
+<pre id="tr"></pre>
+<h3>Дохио</h3>
+<pre id="g"></pre>
+<h3>FVG, order block, liquidity </h3>
+<pre id="k"></pre>
+<h3>Эрсдэлийн тооцоолуур</h3>
+<p>Данс ($)<br><input id="bal" type="number" inputmode="decimal"><br>Эрсдэл (%)<br><input id="risk" type="number" inputmode="decimal" value="1"><br>SL хүртэлх зай ($ үнээр)<br><input id="dist" type="number" inputmode="decimal"><br>1 лотын хэмжээ (алт 100, BTC 1; брокероосоо шалга)<br><input id="size" type="number" inputmode="decimal" value="100"></p>
+<pre id="lot"></pre>
+<h3>Хүрээ ба түвшин</h3>
+<pre id="s">Өгөгдөл татаж байна…</pre>
+<div id="c"></div>
+<p>Ягаан: FVG. Шар: order block. Цэнхэр шугам: liquidity.</p>
+<p>PAXG нь алтанд холбосон токен, BTC нь BTCUSDT ханш тул брокерын XAUUSD, BTCUSD-ээс зөрнө. Дохио нь энгийн дүрмээс автоматаар гардаг бөгөөд ашиг баталгаажуулахгүй, санхүүгийн зөвлөгөө биш.</p>
+<script>
+const H=24, API="https://data-api.binance.vision/api/v3/klines?limit=1000&symbol=";
+let market="PAXGUSDT", frame="1h", busy=0;
+async function load(sym,iv="1h",pages=6){
+  let all=[], end="";
+  for(let i=0;i<pages;i++){
+    const r=await fetch(API+sym+"&interval="+iv+end);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const d=await r.json();
+    if(!d.length) break;
+    all=d.concat(all); end="&endTime="+(d[0][0]-1);
+  }
+  return all.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
+}
+function bands(c,h){
+  const s=[];
+  for(let i=0;i+h<c.length;i++) s.push(Math.log(c[i+h]/c[i]));
+  s.sort((a,b)=>a-b);
+  return [.025,.1,.9,.975].map(q=>s[Math.round((s.length-1)*q)]);
+}
+function test(c){
+  let a=0,b=0,n=0;
+  for(let t=1500;t+H<c.length;t+=H){
+    const q=bands(c.slice(Math.max(0,t-3000),t+1),H), r=Math.log(c[t+H]/c[t]);
+    a+=r>=q[1]&&r<=q[2]; b+=r>=q[0]&&r<=q[3]; n++;
+  }
+  return n?`Шалгалт (${n} өдөр): 80%-ийн хүрээ ${Math.round(100*a/n)}%, 95%-ийнх ${Math.round(100*b/n)}% таарсан.`:"Шалгахад өгөгдөл хүрэлцсэнгүй.";
+}
+function structure(bars){
+  const b=bars.slice(0,-1), n=b.length, price=bars.at(-1).c, fvg=[], ob=[], liq=[];
+  for(let i=n-300;i<n;i++){
+    const after=bars.slice(i+1), a=b[i-2], x=b[i];
+    for(const d of [1,-1]){
+      const lo=d>0?a.h:x.h, hi=d>0?x.l:a.l;
+      if(hi-lo>price*.0005&&!after.some(k=>d>0?k.l<=lo:k.h>=hi)) fvg.push({d,lo,hi,t:b[i-1].t});
+    }
+    const atr=b.slice(i-24,i).reduce((s,k)=>s+k.h-k.l,0)/24, body=x.c-x.o, d=Math.sign(body);
+    if(Math.abs(body)>1.5*atr){
+      const o=b.slice(i-3,i).reverse().find(k=>(k.c-k.o)*d<0);
+      if(o&&!after.some(k=>d>0?k.c<o.l:k.c>o.h)) ob.push({d,lo:o.l,hi:o.h,t:o.t});
+    }
+    if(i<n-5){
+      const near=b.slice(i-5,i+6);
+      if(x.h>=Math.max(...near.map(k=>k.h))&&!after.some(k=>k.h>x.h)) liq.push({d:1,y:x.h});
+      if(x.l<=Math.min(...near.map(k=>k.l))&&!after.some(k=>k.l<x.l)) liq.push({d:-1,y:x.l});
+    }
+  }
+  const near=z=>z.sort((p,q)=>Math.abs((p.lo+p.hi)/2-price)-Math.abs((q.lo+q.hi)/2-price)).slice(0,3);
+  const up=liq.filter(l=>l.d>0&&l.y>price).sort((p,q)=>p.y-q.y).slice(0,2);
+  const down=liq.filter(l=>l.d<0&&l.y<price).sort((p,q)=>q.y-p.y).slice(0,2);
+  return {price,fvg:near(fvg),ob:near(ob),up,down};
+}
+// Өмнөх өгөгдөлд 24 цагийн дотор ийм зайд хэдэн удаа хүрсэн бэ
+function odds(b,level,price){
+  const c=b.slice(-3000), need=level/price; let hit=0,n=0;
+  for(let i=0;i+24<c.length-1;i++){
+    const w=c.slice(i+1,i+25);
+    hit+=need>1?Math.max(...w.map(k=>k.h))/c[i].c>=need:Math.min(...w.map(k=>k.l))/c[i].c<=need; n++;
+  }
+  return Math.round(100*hit/n);
+}
+function describe(b,m){
+  const z=q=>q.length?q.map(v=>`  ${v.d>0?"Өсөлтийн":"Уналтын"} ${v.lo.toFixed(2)} – ${v.hi.toFixed(2)}`).join("\n"):"  алга";
+  const l=q=>q.length?q.map(v=>`  ${v.y.toFixed(2)} (${frame=="5m"?"2":"24"} цагт хүрэх ≈${odds(b,v.y,m.price)}%)`).join("\n"):"  ойрхон алга";
+  return `Дээд талын liquidity:\n${l(m.up)}\nДоод талын liquidity:\n${l(m.down)}\n\nНөхөгдөөгүй FVG:\n${z(m.fvg)}\n\nOrder block:\n${z(m.ob)}`;
+}
+function signals(b,cfg){
+  const T=[]; let e50=b[0].c,e200=b[0].c,h4=b[0].c,d1=b[0].c,pos=null,free=0;
+  for(let i=1;i<b.length;i++){
+    const x=b[i];
+    if(pos){
+      const d=pos.dir; let px=null;
+      if(d>0?x.l<=pos.sl:x.h>=pos.sl) px=d>0?Math.min(x.o,pos.sl):Math.max(x.o,pos.sl);
+      else if(d>0?x.h>=pos.tp:x.l<=pos.tp) px=pos.tp;
+      else if(i-pos.i>=48&&i<b.length-1) px=x.c;
+      if(px!==null){pos.r=d*(px-pos.entry)/pos.risk-.001*pos.entry/pos.risk;pos.end=x.t;pos=null;free=i;}
+    }
+    if(i>=b.length-1) break;
+    const next=b[i+1].t;
+    if(Math.floor(next/144e5)>Math.floor(x.t/144e5)) h4+=(x.c-h4)*2/51;
+    if(Math.floor(next/864e5)>Math.floor(x.t/864e5)) d1+=(x.c-d1)*2/21;
+    e50+=(x.c-e50)*2/51; e200+=(x.c-e200)*2/201;
+    if(pos||i<500||i<free) continue;
+    const prev=b.slice(i-cfg.n,i);
+    const d=x.c>Math.max(...prev.map(k=>k.h))&&e50>e200?1:x.c<Math.min(...prev.map(k=>k.l))&&e50<e200?-1:0;
+    if(!d||d*(x.c-h4)<=0||d*(x.c-d1)<=0) continue;
+    if(cfg.fvg&&![...Array(10).keys()].some(j=>d>0?b[i-j-2].h<b[i-j].l:b[i-j-2].l>b[i-j].h)) continue;
+    // NFP: сарын эхний Баасан гараг (ойролцоолол)
+    const u=new Date(next);
+    if(u.getUTCDay()==5&&u.getUTCDate()<=7&&u.getUTCHours()>=12&&u.getUTCHours()<16) continue;
+    let atr=0; for(let j=i-23;j<=i;j++) atr+=Math.max(b[j].h,b[j-1].c)-Math.min(b[j].l,b[j-1].c);
+    const risk=1.5*atr/24, entry=b[i+1].o;
+    pos={i:i+1,dir:d,t:next,entry,risk,sl:entry-d*risk,tp:entry+d*cfg.rr*risk,r:null};
+    T.push(pos);
+  }
+  return T;
+}
+// Өнгөрсөн 90 хоногт сайн байсан дүрмийг сонгож, дараагийн 30 хоногт шалгана
+function learn(b,train=90,step=30,warm=120){
+  const all=[];
+  for(const n of [24,48,96]) for(const rr of [1.5,2,3]) for(const fvg of [false,true]){
+    const cfg={n,rr,fvg}; all.push({cfg,T:signals(b,cfg)});
+  }
+  const pick=now=>{
+    let best=null,score=0;
+    for(const a of all){
+      const q=a.T.filter(t=>t.r!==null&&t.end<now&&t.t>=now-train*864e5);
+      const s=q.reduce((v,t)=>v+t.r,0);
+      if(q.length>=8&&s>score){best=a;score=s;}
+    }
+    return best;
+  };
+  const trades=[], now=b.at(-1).t;
+  for(let s=b[0].t+warm*864e5;s<now;s+=step*864e5){
+    const a=pick(s);
+    if(a) trades.push(...a.T.filter(t=>t.r!==null&&t.t>=s&&t.t<s+step*864e5));
+  }
+  const a=pick(now), last=a&&a.T.at(-1);
+  return {trades,cfg:a&&a.cfg,open:last&&last.r===null?last:null};
+}
+function report(m,train){
+  const T=m.trades, sum=T.reduce((v,t)=>v+t.r,0), o=m.open;
+  const name=d=>d>0?"АВАХ (BUY)":"ЗАРАХ (SELL)";
+  const when=t=>new Date(t).toLocaleString("mn-MN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  let out=!m.cfg?`Сүүлийн ${train} хоногт ашигтай дүрэм алга. Agent хүлээж байна.`
+    :o?`НЭЭЛТТЭЙ ДОХИО: ${name(o.dir)}\nЦаг: ${when(o.t)}\nОрох: ${o.entry.toFixed(2)}\nSL: ${o.sl.toFixed(2)}\nTP: ${o.tp.toFixed(2)}`
+    :"Одоогоор дохио алга.";
+  if(m.cfg) out+=`\nСонгосон дүрэм: ${m.cfg.n} лааны нэвтрэлт, TP ${m.cfg.rr}R${m.cfg.fvg?", FVG шүүлтүүр":""}`;
+  if(sum<=0) out="⚠️ Сурсан дүрэм шинэ өгөгдөл дээр ашиг гаргаагүй. Дохиог БҮҮ дага.\n\n"+out;
+  return out+`\n\nШинэ өгөгдөл дээрх шалгалт: ${T.length} арилжаа, нийт ${sum.toFixed(1)}R\n`
+    +T.slice(-8).reverse().map(t=>`${when(t.t)} ${t.dir>0?"BUY":"SELL"} ${t.r>0?"✅ +":"❌ "}${t.r.toFixed(1)}R`).join("\n");
+}
+function trend(bars,ms){
+  const c=[]; let key=null;
+  for(const k of bars){const g=Math.floor(k.t/ms); if(g===key) c[c.length-1]=k.c; else {c.push(k.c);key=g;}}
+  if(c.length<50) return "өгөгдөл хүрэхгүй";
+  let a=c[0], b=c[0];
+  for(const x of c){a+=(x-a)*2/21; b+=(x-b)*2/51;}
+  const p=c.at(-1);
+  return p>b&&a>b?"🟢 ӨСӨХ":p<b&&a<b?"🔴 УНАХ":"🟡 ТОДОРХОЙГҮЙ";
+}
+function calc(){
+  const v=i=>+document.getElementById(i).value, money=v("bal")*v("risk")/100, per=v("dist")*v("size");
+  let out="Дансны дүн болон SL зайг оруулна уу.";
+  if(money>0&&per>0){
+    const lot=Math.floor(money/per*100+1e-9)/100;
+    out=lot<.01?`0.01 лот ч гэсэн $${(per*.01).toFixed(2)} эрсдэлтэй, таны $${money.toFixed(2)}-аас их. Арилжаа бүү нээ.`:`Лот: ${lot.toFixed(2)}\nSL цохивол алдах: ≈$${(lot*per).toFixed(2)} (spread, шимтгэл ороогүй)`;
+    if(v("risk")>2) out+="\n⚠️ 2%-иас дээш эрсдэл дансыг хурдан хоосолж болно.";
+  }
+  document.getElementById("lot").textContent=out;
+}
+async function run(){
+  const sym=market, tf=frame, id=++busy, label=sym=="BTCUSDT"?"BTC":"PAXG";
+  document.querySelectorAll("button").forEach(b=>b.className=b.dataset.m==sym||b.dataset.f==tf?"on":"");
+  document.getElementById("h").textContent=label+": өдрийн хүрээ";
+  try{
+    const bars=await load(sym), fast=tf=="5m"?await load(sym,"5m",12):bars, closed=bars.slice(0,-1), c=closed.map(x=>x.c);
+    const price=bars.at(-1).c, day=new Date().setUTCHours(0,0,0,0);
+    const prior=closed.filter(x=>x.t<day).at(-1).c;
+    const cone=[];
+    for(let h=1;h<=H;h++) cone.push(bands(c.slice(-3000),h).map(x=>prior*Math.exp(x)));
+    const [a,b,d,e]=cone[H-1];
+    const out=price<b||price>d?"\n⚠️ Ханш 80% хүрээнээс гарсан байна.":"";
+    const m5=tf=="5m"?fast:await load(sym,"5m",1);
+    if(id!=busy) return;
+    document.getElementById("tr").textContent=[["5 минут",m5,3e5],["1 цаг",bars,36e5],["4 цаг",bars,144e5],["1 өдөр",bars,864e5]].map(([n,d,ms])=>n+": "+trend(d,ms)).join("\n");
+    const five=tf=="5m", L=five?learn(fast,10,3,14):learn(bars);
+    document.getElementById("g").textContent=(five?"5 МИНУТ (богино түүх, найдвар багатай)\n":"1 ЦАГ\n")+report(L,five?10:90);
+    const open=L.open;
+    document.getElementById("dist").value=open?open.risk.toFixed(2):"";
+    calc();
+    const m=structure(fast);
+    document.getElementById("k").textContent=describe(fast,m);
+    const past=closed.filter(x=>x.t<day&&x.t>=day-20*864e5);
+    const hi=Math.max(...past.map(x=>x.h)), lo=Math.min(...past.map(x=>x.l));
+    const fib=[0,23.6,38.2,50,61.8,78.6,100].map(p=>[p,hi-(hi-lo)*p/100]);
+    document.getElementById("s").textContent=
+`Ханш: ${price.toFixed(2)} (өмнөх өдрийн хаалт ${prior.toFixed(2)})
+80% хүрээ: ${b.toFixed(2)} – ${d.toFixed(2)}
+95% хүрээ: ${a.toFixed(2)} – ${e.toFixed(2)}
+${test(c)}${out}
+Fibonacci (сүүлийн 20 өдөр, дээд ${hi.toFixed(2)}, доод ${lo.toFixed(2)}):
+${fib.slice(1,-1).map(([p,y])=>p+"% → "+y.toFixed(2)).join("\n")}`;
+    const show=fast.slice(five?-200:-120), x=show.map(k=>new Date(k.t));
+    const xs=[...Array(H+1).keys()].map(h=>new Date(day+h*36e5));
+    const traces=[{type:"candlestick",name:label,x,open:show.map(k=>k.o),high:show.map(k=>k.h),low:show.map(k=>k.l),close:show.map(k=>k.c)}];
+    [["95% доод","#b4532a"],["80% доод","#e08a4a"],["80% дээд","#3f9e8f"],["95% дээд","#2b8577"]].forEach(([name,color],i)=>
+      traces.push({type:"scatter",mode:"lines",name,x:xs,y:[prior,...cone.map(r=>r[i])],line:{color}}));
+    const fg=getComputedStyle(document.body).color;
+    const shapes=fib.map(([p,y])=>({type:"line",xref:"paper",x0:0,x1:1,y0:y,y1:y,line:{dash:"dot",width:1,color:"#888"}}));
+    const annotations=fib.map(([p,y])=>({xref:"paper",x:0,y,text:"Fib "+p+"%",showarrow:false,xanchor:"left",yshift:8}));
+    const box=(q,color)=>q.forEach(v=>shapes.push({type:"rect",x0:new Date(v.t),x1:new Date(day+864e5),y0:v.lo,y1:v.hi,fillcolor:color,opacity:.2,line:{width:0}}));
+    box(m.fvg,"#7a5cd0"); box(m.ob,"#d09a2a");
+    [...m.up,...m.down].forEach(v=>shapes.push({type:"line",xref:"paper",x0:0,x1:1,y0:v.y,y1:v.y,line:{width:1.5,color:"#2a6fd0"}}));
+    Plotly.react("c",traces,{shapes,annotations,dragmode:false,margin:{l:45,r:10,t:10,b:30},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:fg},xaxis:{rangeslider:{visible:false}},legend:{orientation:"h"}},{responsive:true,displayModeBar:false});
+  }catch(err){
+    if(id!=busy) return;
+    Plotly.purge("c");
+    document.getElementById("g").textContent="";
+    document.getElementById("s").textContent="Өгөгдөл татаж чадсангүй: "+err.message+"\nИнтернэтээ шалгаад хуудсыг дахин ачаална уу.";
+  }
+}
+document.querySelectorAll("button").forEach(b=>b.onclick=()=>{document.getElementById("tr").textContent="";if(b.dataset.f) frame=b.dataset.f; else market=b.dataset.m;document.getElementById("size").value=market=="BTCUSDT"?1:100;document.getElementById("dist").value="";calc();document.getElementById("k").textContent="";document.getElementById("g").textContent="";document.getElementById("s").textContent="Өгөгдөл татаж байна…";Plotly.purge("c");run();});
+["bal","risk","dist","size"].forEach(i=>document.getElementById(i).oninput=calc);
+run(); let tick=0; setInterval(()=>{if(frame=="5m"||++tick%5==0) run();},60000);
+</script>
+</html>

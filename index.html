@@ -1,425 +1,284 @@
-<!DOCTYPE html>
-<html lang="mn">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080b12">
-  <title>NOVA — AI Agent</title>
-  <style>
-    :root {
-      --bg: #080b12;
-      --panel: rgba(18, 23, 36, .78);
-      --line: rgba(255, 255, 255, .09);
-      --text: #f7f8fb;
-      --muted: #969dab;
-      --purple: #9b87f5;
-      --blue: #67a8ff;
-      --green: #56d9a0;
+<!doctype html>
+<html lang="mn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Алт & BTC Арилжааны Самбар Pro</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#f8fafc;--muted:#94a3b8;--buy:#22c55e;--sell:#ef4444;--line:#334155}
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0 auto;padding:14px;max-width:1000px;overflow-wrap:anywhere}
+h2{font-size:20px;margin:0 0 8px}h3{margin:0}.badge{display:inline-block;background:var(--line);padding:6px 10px;border-radius:6px;font-size:13px}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;align-items:start}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center}.row>*{flex:1;min-width:0}
+select,input[type=number]{width:100%;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px}
+input[type=checkbox]{width:20px;height:20px;vertical-align:middle}small,label{color:var(--muted);font-size:12px}
+.price{font-size:28px;font-weight:700;margin:8px 0}
+.sig{padding:12px;border-radius:8px;text-align:center;font-weight:700;margin:10px 0;border:1px solid var(--line);color:var(--muted)}
+.sig.buy{color:var(--buy);border-color:var(--buy);background:#22c55e22}.sig.sell{color:var(--sell);border-color:var(--sell);background:#ef444422}
+table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}td,th{border:1px solid var(--line);padding:6px 3px;text-align:center}tr.sel{background:#38bdf833}
+pre{white-space:pre-wrap;font:inherit;font-size:13px;line-height:1.6;background:var(--bg);border-radius:8px;padding:10px;margin:8px 0}summary{padding:8px 0;cursor:pointer}
+</style></head><body>
+<h2>📊 Алт & BTC Самбар Pro</h2><div id="ses" class="badge"></div>
+<div class="card">
+<div class="row"><div><label>Цагийн хүрээ<select id="tf"><option value="1h">1 цаг</option><option value="5m">5 минут</option></select></label></div>
+<div><label>Стратеги<select id="st"><option value="auto">Автомат ⭐</option><option value="0">Liquidity Sweep</option><option value="1">FVG / OB буцалт</option><option value="2">Breakout + Retest</option></select></label></div></div>
+<p><label><input type="checkbox" id="flt" checked> Зөвхөн 4h ба 1d трэнд ижил үед дохио өгөх</label></p>
+<div class="row"><div><label>Данс ($)<input type="number" id="bal" inputmode="decimal"></label></div><div><label>Эрсдэл (%)<input type="number" id="risk" value="1" inputmode="decimal"></label></div></div>
+</div>
+<div class="grid" id="cards"></div>
+<p><small>PAXG, BTCUSDT ханш брокерын XAUUSD, BTCUSD-ээс зөрнө. Дохио ашиг баталгаажуулахгүй, санхүүгийн зөвлөгөө биш.</small></p>
+<script>
+const API="https://data-api.binance.vision/api/v3/klines?limit=1000&symbol=";
+const COINS=[{s:"PAXGUSDT",id:"paxg",name:"🪙 PAXG (Алт)",lot:100},{s:"BTCUSDT",id:"btc",name:"₿ BTC",lot:1}];
+let frame="1h", busy=false, again=false;
+const $=i=>document.getElementById(i);
+$("cards").innerHTML=COINS.map(c=>`<div class="card"><div class="row"><h3>${c.name}</h3><span id="${c.id}-ch" style="text-align:right">--%</span></div>
+<div class="price" id="${c.id}-price">Ачаалж байна…</div><small id="${c.id}-tr"></small>
+<div class="sig" id="${c.id}-sig">Тооцоолж байна…</div><pre id="${c.id}-lv"></pre><div id="${c.id}-cmp"></div>
+<details><summary>FVG, Order Block, Liquidity</summary><pre id="${c.id}-k"></pre></details>
+<details><summary>Fibonacci (24 цаг)</summary><pre id="${c.id}-fib"></pre></details></div>`).join("");
+const cache={};
+async function load(sym,iv="1h",pages=12){
+  const key=sym+iv, old=cache[key];
+  if(old&&old.length>=(pages-1)*1000&&Date.now()-old.at(-1).t<(iv=="1h"?36e5:3e5)*900) pages=1;
+  let all=[], end="";
+  for(let i=0;i<pages;i++){
+    const r=await fetch(API+sym+"&interval="+iv+end);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const d=await r.json();
+    if(!d.length) break;
+    all=d.concat(all); end="&endTime="+(d[0][0]-1);
+  }
+  const got=all.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
+  return cache[key]=old&&got.length?old.filter(x=>x.t<got[0].t).concat(got).slice(-12000):got;
+}
+function structure(bars){
+  const b=bars.slice(0,-1), n=b.length, price=bars.at(-1).c, fvg=[], ob=[], liq=[];
+  for(let i=n-300;i<n;i++){
+    const after=bars.slice(i+1), a=b[i-2], x=b[i];
+    for(const d of [1,-1]){
+      const lo=d>0?a.h:x.h, hi=d>0?x.l:a.l;
+      if(hi-lo>price*.0005&&!after.some(k=>d>0?k.l<=lo:k.h>=hi)) fvg.push({d,lo,hi,t:b[i-1].t});
     }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 72% 10%, rgba(123, 97, 255, .14), transparent 27rem),
-        radial-gradient(circle at 12% 82%, rgba(64, 152, 255, .08), transparent 24rem),
-        var(--bg);
+    const atr=b.slice(i-24,i).reduce((s,k)=>s+k.h-k.l,0)/24, body=x.c-x.o, d=Math.sign(body);
+    if(Math.abs(body)>1.5*atr){
+      const o=b.slice(i-3,i).reverse().find(k=>(k.c-k.o)*d<0);
+      if(o&&!after.some(k=>d>0?k.c<o.l:k.c>o.h)) ob.push({d,lo:o.l,hi:o.h,t:o.t});
     }
-
-    button, textarea { font: inherit; }
-    button { cursor: pointer; }
-
-    .shell {
-      min-height: 100vh;
-      display: grid;
-      grid-template-columns: 250px minmax(0, 1fr);
+    if(i<n-5){
+      const near=b.slice(i-5,i+6);
+      if(x.h>=Math.max(...near.map(k=>k.h))&&!after.some(k=>k.h>x.h)) liq.push({d:1,y:x.h});
+      if(x.l<=Math.min(...near.map(k=>k.l))&&!after.some(k=>k.l<x.l)) liq.push({d:-1,y:x.l});
     }
-
-    .sidebar {
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      padding: 22px 16px;
-      border-right: 1px solid var(--line);
-      background: rgba(8, 11, 18, .72);
-      backdrop-filter: blur(18px);
+  }
+  const uniq=(z,f)=>[...new Map(z.map(v=>[f(v),v])).values()];
+  const zone=v=>v.d+"|"+v.lo.toFixed(2)+"|"+v.hi.toFixed(2);
+  const near=z=>uniq(z,zone).sort((p,q)=>Math.abs((p.lo+p.hi)/2-price)-Math.abs((q.lo+q.hi)/2-price)).slice(0,3);
+  const lv=uniq(liq,l=>l.d+"|"+l.y.toFixed(2));
+  const up=lv.filter(l=>l.d>0&&l.y>price).sort((p,q)=>p.y-q.y).slice(0,2);
+  const down=lv.filter(l=>l.d<0&&l.y<price).sort((p,q)=>q.y-p.y).slice(0,2);
+  return {price,fvg:near(fvg),ob:near(ob),up,down};
+}
+// Өмнөх өгөгдөлд 24 цагийн дотор ийм зайд хэдэн удаа хүрсэн бэ
+function odds(b,level,price){
+  const c=b.slice(-3000), need=level/price; let hit=0,n=0;
+  for(let i=0;i+24<c.length-1;i++){
+    const w=c.slice(i+1,i+25);
+    hit+=need>1?Math.max(...w.map(k=>k.h))/c[i].c>=need:Math.min(...w.map(k=>k.l))/c[i].c<=need; n++;
+  }
+  return Math.round(100*hit/n);
+}
+function describe(b,m){
+  const z=q=>q.length?q.map(v=>`  ${v.d>0?"Өсөлтийн":"Уналтын"} ${v.lo.toFixed(2)} – ${v.hi.toFixed(2)}`).join("\n"):"  алга";
+  const l=q=>q.length?q.map(v=>`  ${v.y.toFixed(2)} (${frame=="5m"?"2":"24"} цагт хүрэх ≈${odds(b,v.y,m.price)}%)`).join("\n"):"  ойрхон алга";
+  return `Дээд талын liquidity:\n${l(m.up)}\nДоод талын liquidity:\n${l(m.down)}\n\nНөхөгдөөгүй FVG:\n${z(m.fvg)}\n\nOrder block:\n${z(m.ob)}`;
+}
+const NAMES=["Liquidity Sweep","FVG / OB буцалт","Breakout + Retest"];
+// 4h/1d трэнд: хаагдсан лаанууд + тухайн үеийн үнэ (ирээдүйн өгөгдөл ашиглахгүй)
+function htf(h1,ms){
+  const s=[]; let a,b,n=0,g=null,last;
+  for(const k of h1){
+    const q=Math.floor(k.t/ms);
+    if(g!==null&&q!==g){a=n?a+(last-a)*2/21:last; b=n?b+(last-b)*2/51:last; n++; s.push({from:q*ms,a,b,n});}
+    g=q; last=k.c;
+  }
+  let j=-1;
+  return (t,p)=>{
+    while(j+1<s.length&&s[j+1].from<=t) j++;
+    const v=s[j]; if(!v||v.n<49) return 0;
+    const x=v.a+(p-v.a)*2/21, y=v.b+(p-v.b)*2/51;
+    return p>y&&x>y?1:p<y&&x<y?-1:0;
+  };
+}
+// Нэг лааны хаалт дээр дохио гаргах дүрмүүд
+function sweep(b,N){
+  const top=i=>Math.max(...b.slice(i-N,i).map(k=>k.h)), bot=i=>Math.min(...b.slice(i-N,i).map(k=>k.l));
+  return (i,atr)=>{
+    const x=b[i], p=b[i-1], out=[];
+    for(const d of [1,-1]){
+      const edge=j=>d>0?bot(j):top(j), past=(k,y)=>d>0?k.l<y:k.h>y, inside=(k,y)=>d*(k.c-y)>0;
+      const tip=(...k)=>d>0?Math.min(...k.map(v=>v.l))-.1*atr:Math.max(...k.map(v=>v.h))+.1*atr;
+      const y=edge(i), z=edge(i-1);
+      if(past(x,y)&&inside(x,y)) out.push({d,sl:tip(x)});
+      else if(past(p,z)&&!inside(p,z)&&inside(x,z)) out.push({d,sl:tip(p,x)});
     }
-
-    .brand {
-      height: 44px;
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      padding: 0 8px;
-      font-weight: 800;
-      letter-spacing: -.02em;
-    }
-
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      display: grid;
-      place-items: center;
-      border-radius: 11px;
-      background: linear-gradient(145deg, #b7a7ff, #7157e8);
-      box-shadow: 0 8px 25px rgba(155, 135, 245, .24);
-    }
-
-    .brand-mark svg { width: 20px; }
-
-    .new-chat {
-      width: 100%;
-      height: 46px;
-      margin: 18px 0 14px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      color: var(--text);
-      background: rgba(255, 255, 255, .055);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 0 14px;
-      transition: .2s ease;
-    }
-
-    .new-chat:hover { background: rgba(255, 255, 255, .09); transform: translateY(-1px); }
-
-    .nav-label {
-      margin: 12px 10px 7px;
-      color: #747b8a;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .12em;
-    }
-
-    .history { display: grid; gap: 4px; }
-
-    .history button {
-      border: 0;
-      border-radius: 9px;
-      background: transparent;
-      color: #adb3bf;
-      text-align: left;
-      padding: 10px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .history button:hover { background: rgba(255, 255, 255, .05); color: white; }
-
-    .profile {
-      margin-top: auto;
-      padding: 10px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      border-top: 1px solid var(--line);
-    }
-
-    .avatar {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      background: linear-gradient(145deg, #30394a, #171c27);
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .profile strong { display: block; font-size: 13px; }
-    .profile small { color: var(--muted); }
-
-    .main {
-      min-height: 100vh;
-      display: grid;
-      grid-template-rows: auto 1fr auto;
-    }
-
-    .topbar {
-      height: 68px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 28px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .agent-status { display: flex; align-items: center; gap: 9px; font-size: 13px; color: #b9bfca; }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 14px rgba(86, 217, 160, .75); }
-
-    .icon-button {
-      width: 38px;
-      height: 38px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: rgba(255, 255, 255, .035);
-      color: #bbc1cc;
-    }
-
-    .conversation {
-      width: min(820px, calc(100% - 40px));
-      margin: 0 auto;
-      padding: 46px 0 26px;
-    }
-
-    .hero { text-align: center; }
-
-    .orb {
-      width: 78px;
-      height: 78px;
-      margin: 0 auto 18px;
-      border-radius: 24px;
-      display: grid;
-      place-items: center;
-      background:
-        linear-gradient(145deg, rgba(255,255,255,.18), transparent 38%),
-        linear-gradient(145deg, #9b87f5, #4e56c9);
-      box-shadow:
-        0 18px 55px rgba(104, 86, 210, .28),
-        inset 0 1px 1px rgba(255,255,255,.32);
-    }
-
-    .orb svg { width: 42px; }
-
-    .hero h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -.045em; }
-    .hero p { max-width: 510px; margin: 12px auto 28px; color: var(--muted); line-height: 1.7; }
-
-    .prompts {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 30px;
-    }
-
-    .prompt {
-      min-height: 104px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--panel);
-      color: var(--text);
-      text-align: left;
-      padding: 14px;
-      transition: .2s ease;
-    }
-
-    .prompt:hover { border-color: rgba(155, 135, 245, .42); transform: translateY(-2px); background: rgba(25, 30, 46, .9); }
-    .prompt span { display: block; color: var(--muted); margin-top: 8px; font-size: 12px; line-height: 1.45; }
-
-    #messages { display: grid; gap: 16px; }
-
-    .message {
-      max-width: 86%;
-      padding: 13px 16px;
-      border-radius: 14px;
-      line-height: 1.65;
-      font-size: 14px;
-    }
-
-    .message.user { justify-self: end; background: #6f60c7; }
-    .message.agent { justify-self: start; background: rgba(20, 25, 38, .9); border: 1px solid var(--line); }
-
-    .composer-wrap {
-      width: min(820px, calc(100% - 40px));
-      margin: 0 auto;
-      padding: 10px 0 24px;
-    }
-
-    .composer {
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
-      min-height: 64px;
-      padding: 9px;
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: rgba(18, 23, 36, .94);
-      box-shadow: 0 18px 45px rgba(0, 0, 0, .24);
-    }
-
-    .composer:focus-within { border-color: rgba(155, 135, 245, .5); box-shadow: 0 18px 55px rgba(104, 86, 210, .12); }
-
-    textarea {
-      flex: 1;
-      min-height: 44px;
-      max-height: 140px;
-      resize: none;
-      border: 0;
-      outline: 0;
-      background: transparent;
-      color: white;
-      padding: 11px 8px;
-    }
-
-    textarea::placeholder { color: #747b89; }
-
-    .send {
-      width: 44px;
-      height: 44px;
-      border: 0;
-      border-radius: 11px;
-      background: linear-gradient(145deg, #b0a1fa, #7160d9);
-      color: white;
-      display: grid;
-      place-items: center;
-    }
-
-    .send svg { width: 18px; }
-    .disclaimer { margin: 8px 0 0; text-align: center; color: #656b78; font-size: 11px; }
-
-    @media (max-width: 760px) {
-      .shell { grid-template-columns: 1fr; }
-      .sidebar { display: none; }
-      .topbar { height: 58px; padding: 0 18px; }
-      .conversation, .composer-wrap { width: calc(100% - 28px); }
-      .conversation { padding-top: 28px; }
-      .prompts { grid-template-columns: 1fr; }
-      .prompt { min-height: 78px; }
-      .message { max-width: 92%; }
-    }
-  </style>
-</head>
-<body>
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">
-          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7"><path d="M12 3l2.4 5.2L20 11l-5.6 2.8L12 19l-2.4-5.2L4 11l5.6-2.8L12 3z"/><circle cx="12" cy="11" r="2"/></svg>
-        </div>
-        NOVA
-      </div>
-
-      <button class="new-chat" id="newChat">
-        <span style="font-size:19px">＋</span> Шинэ чат
-      </button>
-
-      <div class="nav-label">Сүүлийн харилцалт</div>
-      <nav class="history">
-        <button>Маркетингийн төлөвлөгөө</button>
-        <button>Python скрипт</button>
-        <button>Ажлын тайлан</button>
-      </nav>
-
-      <div class="profile">
-        <div class="avatar">НН</div>
-        <div><strong>Нэрээ нэмж</strong><small>Free plan</small></div>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <div class="agent-status"><span class="status-dot"></span><span>NOVA Agent</span></div>
-        <button class="icon-button" title="Цэс" aria-label="Цэс">•••</button>
-      </header>
-
-      <section class="conversation">
-        <div class="hero" id="hero">
-          <div class="orb">
-            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.35"><path d="M12 2l2.1 6.2L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-1.8L12 2z"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>
-          </div>
-          <h1>Сайн байна уу</h1>
-          <p>Би таны AI агент. Судлах, бичих, кодлох, төлөвлөгөө гаргах, асуудлыг шийдэхэд тусална.</p>
-
-          <div class="prompts">
-            <button class="prompt" data-message="7 хоногийн бизнесийн төлөвлөгөө гаргаж өг">Бизнесийн төлөвлөгөө<span>Борлуулалт, зардал, хугацаа</span></button>
-            <button class="prompt" data-message="React веб аппын санаа санал болго">Веб аппын санаа<span>Онцлог, технологи, UI</span></button>
-            <button class="prompt" data-message="Гүнзгий судалгааны товч тайлан бэлтгэ">Судалгаа, тайлан<span>Өгөгдөл, үр дүн, зөвлөмж</span></button>
-          </div>
-        </div>
-        <div id="messages"></div>
-      </section>
-
-      <footer>
-        <div class="composer-wrap">
-          <div class="composer">
-            <textarea id="input" rows="1" placeholder="Юу хийх вэ?"></textarea>
-            <button class="send" id="send" aria-label="Илгээх">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </button>
-          </div>
-          <p class="disclaimer">NOVA моголзуурсан мэдээлэл гаргаж болзошгүй.</p>
-        </div>
-      </footer>
-    </main>
-  </div>
-
-  <script>
-    const input = document.getElementById('input');
-    const messages = document.getElementById('messages');
-    const hero = document.getElementById('hero');
-
-    function addMessage(text, type) {
-      const el = document.createElement('div');
-      el.className = 'message ' + type;
-      el.textContent = text;
-      messages.appendChild(el);
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    function agentReply(prompt) {
-      const lower = prompt.toLowerCase();
-      if (lower.includes('төлөвлөгө') || lower.includes('бизнес')) {
-        return 'Энэ чиглэлд 7 хоногийн төлөвлөгөөг 3 үе шаттайгаар гаргаж чадна: 1) зорилго ба зорилтот хэрэглэгч, 2) бүтээгдэхүүн, үнэ, маркетингийн санал, 3) хэмжих KPI ба өдөр тутмын хуваарь.';
-      }
-      if (lower.includes('react') || lower.includes('веб')) {
-        return 'React апп-д зориулж дээр нь Next.js, TypeScript, Tailwind CSS, дэлгэцийн төлөвлөлт, компонент бүтцийн санаа санал болгож болно. Та гол шаардлага, зорилтот хэрэглэгчээ хэлээрэй.';
-      }
-      if (lower.includes('судалга') || lower.includes('тайлан')) {
-        return 'Тайлангийн бүтэц: зорилго → чиг хандлага → гол мэдээлэл → үр дүн → зөвлөмж. Судлах сэдэв, хугацаа, шаардлагатай эх сурвалжаа өгвөл илүү нарийвчлан боловсруулна.';
-      }
-      return 'Хүссэн зорилгоо агуулсан тодорхой мэдээлэл өгнө үү. Би үүнийг алхамчилсан төлөвлөгөө, жишээ болон хэрэгжүүлэх дараалал болгон хувиргаж чадна.';
-    }
-
-    function sendMessage(text) {
-      const value = (text || input.value).trim();
-      if (!value) return;
-      hero.style.display = 'none';
-      addMessage(value, 'user');
-      input.value = '';
-      input.style.height = '44px';
-
-      const typing = document.createElement('div');
-      typing.className = 'message agent';
-      typing.textContent = 'Бодож байна…';
-      messages.appendChild(typing);
-
-      setTimeout(() => {
-        typing.remove();
-        addMessage(agentReply(value), 'agent');
-      }, 650);
-    }
-
-    document.getElementById('send').addEventListener('click', () => sendMessage());
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventEvent();
-        sendMessage();
-      }
+    return out.length==1?out[0]:null;
+  };
+}
+function pullback(b,trendAt){
+  let zones=[];
+  return (i,atr,t)=>{
+    const x=b[i], dir=trendAt(t,x.c); let sig=null;
+    zones=zones.filter(z=>{
+      const d=z.d, touch=d>0?x.l<=z.hi:x.h>=z.lo;
+      if(touch&&!sig&&d==dir&&(d>0?x.c>z.hi:x.c<z.lo)&&d*(x.c-x.o)>0) sig={d,sl:d>0?z.lo-.1*atr:z.hi+.1*atr};
+      return !touch&&i-z.i<300;
     });
+    const a=b[i-2];
+    if(x.l-a.h>x.c*.0005) zones.push({d:1,lo:a.h,hi:x.l,i});
+    if(a.l-x.h>x.c*.0005) zones.push({d:-1,lo:x.h,hi:a.l,i});
+    const d=Math.sign(x.c-x.o);
+    if(Math.abs(x.c-x.o)>1.5*atr){
+      const o=b.slice(i-3,i).reverse().find(k=>(k.c-k.o)*d<0);
+      if(o) zones.push({d,lo:o.l,hi:o.h,i});
+    }
+    return sig;
+  };
+}
+function retest(b,N){
+  let w=null;
+  return (i,atr)=>{
+    const x=b[i]; let sig=null;
+    if(w){
+      const d=w.d;
+      if(i-w.i>24||d*(x.c-w.y)<-.5*atr) w=null;
+      else if((d>0?x.l<=w.y+.1*atr:x.h>=w.y-.1*atr)&&d*(x.c-w.y)>0&&d*(x.c-x.o)>0){
+        sig={d,sl:d>0?x.l-.1*atr:x.h+.1*atr}; w=null;
+      }
+    }
+    if(!w&&!sig){
+      const prev=b.slice(i-N,i), hi=Math.max(...prev.map(k=>k.h)), lo=Math.min(...prev.map(k=>k.l));
+      if(x.c>hi) w={d:1,y:hi,i}; else if(x.c<lo) w={d:-1,y:lo,i};
+    }
+    return sig;
+  };
+}
+function backtest(b,rule,trendAt,filter,start){
+  const T=[]; let pos=null;
+  for(let i=100;i<b.length;i++){
+    const x=b[i];
+    if(pos){
+      const d=pos.dir; let px=null;
+      if(d>0?x.l<=pos.sl:x.h>=pos.sl) px=d>0?Math.min(x.o,pos.sl):Math.max(x.o,pos.sl);
+      else if(d>0?x.h>=pos.tp:x.l<=pos.tp) px=pos.tp;
+      else if(i-pos.i>=48&&i<b.length-1) px=x.c;
+      if(px!==null){pos.r=d*(px-pos.entry)/pos.risk-.001*pos.entry/pos.risk;pos=null;}
+    }
+    if(i>=b.length-1) break;
+    let atr=0; for(let j=i-23;j<=i;j++) atr+=(b[j].h-b[j].l)/24;
+    const t=b[i+1].t, s=rule(i,atr,t);
+    if(!s||pos||i<start) continue;
+    if(filter&&trendAt(t,x.c)!==s.d) continue;
+    const entry=b[i+1].o, risk=s.d*(entry-s.sl);
+    if(!(risk>.25*atr)) continue; // хэт ойр SL-ийг алгасна (шимтгэл давамгайлна)
+    pos={i:i+1,dir:s.d,t,entry,risk,sl:s.sl,tp:entry+s.d*2*risk,r:null};
+    T.push(pos);
+  }
+  return T;
+}
+function stats(T){
+  const q=T.filter(t=>t.r!==null), win=q.filter(t=>t.r>0), gain=win.reduce((v,t)=>v+t.r,0), sum=q.reduce((v,t)=>v+t.r,0);
+  const loss=gain-sum;
+  return {n:q.length,sum,wr:q.length?100*win.length/q.length:0,pf:loss>1e-9?gain/loss:gain>0?Infinity:0};
+}
+// Эхний 70%-д хувилбараа (24/48, 48/96) сонгож, сүүлийн 30%-д (шинэ өгөгдөл) шалгана
+function evaluate(b,h1,filter){
+  const four=htf(h1,144e5), day=htf(h1,864e5);
+  const trendAt=(t,p)=>{const a=four(t,p);return a&&a===day(t,p)?a:0;};
+  const fresh=()=>{const f=htf(h1,144e5), g=htf(h1,864e5);return (t,p)=>{const a=f(t,p);return a&&a===g(t,p)?a:0;};};
+  const start=Math.min(1500,Math.floor(b.length/10)), split=b[start+Math.floor((b.length-start)*.7)].t;
+  const sets=[[24,48].map(n=>({n,rule:sweep(b,n),f:filter})), [{rule:pullback(b,fresh()),f:true}], [48,96].map(n=>({n,rule:retest(b,n),f:filter}))];
+  const res=sets.map(list=>{
+    const v=list.map(c=>{const T=backtest(b,c.rule,fresh(),c.f,start);return {n:c.n,T,train:stats(T.filter(t=>t.t<split)).sum};})
+      .sort((p,q)=>q.train-p.train)[0];
+    const test=v.T.filter(t=>t.t>=split), last=v.T.at(-1);
+    return {n:v.n,test,s:stats(test),open:last&&last.r===null?last:null};
+  });
+  let best=-1;
+  res.forEach((r,i)=>{if(r.s.n>=10&&r.s.sum>0&&r.s.pf>1.2&&(best<0||r.s.sum>res[best].s.sum)) best=i;});
+  return {res,best,days:Math.round((b.at(-1).t-split)/864e5),now:trendAt(b.at(-1).t,b.at(-1).c)};
+}
+function trend(bars,ms){
+  const c=[]; let key=null;
+  for(const k of bars){const g=Math.floor(k.t/ms); if(g===key) c[c.length-1]=k.c; else {c.push(k.c);key=g;}}
+  if(c.length<50) return "өгөгдөл хүрэхгүй";
+  let a=c[0], b=c[0];
+  for(const x of c){a+=(x-a)*2/21; b+=(x-b)*2/51;}
+  const p=c.at(-1);
+  return p>b&&a>b?"🟢 ӨСӨХ":p<b&&a<b?"🔴 УНАХ":"🟡 ТОДОРХОЙГҮЙ";
+}
 
-    input.addEventListener('input', () => {
-      input.style.height = '44px';
-      input.style.height = Math.min(input.scrollHeight, 140) + 'px';
-    });
-
-    document.querySelectorAll('.prompt').forEach(button => {
-      button.addEventListener('click', () => sendMessage(button.dataset.message));
-    });
-
-    document.getElementById('newChat').addEventListener('click', () => {
-      messages.innerHTML = '';
-      hero.style.display = '';
-      input.value = '';
-      input.focus();
-    });
-  </script>
-</body>
-</html>
+const num=v=>v===Infinity?"∞":v.toFixed(2);
+function session(){
+  const d=new Date(Date.now()+8*36e5), h=d.getUTCHours(), day=d.getUTCDay();
+  // Улаанбаатарын цаг; Бямба өглөөнөөс Даваа өглөө хүртэл алтны зах хаалттай (ойролцоогоор)
+  const off=(day==6&&h>=6)||day==0||(day==1&&h<7);
+  $("ses").textContent=off?"⚪ Амралтын өдөр: XAUUSD хаалттай, PAXG дохиог бүү дага":h>=7&&h<15?"🟢 Азийн сешн":h>=15&&h<21?"🟡 Лондонгийн сешн":h>=21||h<1?"🔥 Лондон / Нью-Йорк давхцал":h<6?"🟠 Нью-Йоркийн сешн":"⚪ Сешн хооронд";
+}
+async function ticker(c){
+  try{
+    const r=await fetch("https://data-api.binance.vision/api/v3/ticker/24hr?symbol="+c.s);
+    if(!r.ok) throw new Error(r.status);
+    const d=await r.json(), ch=+d.priceChangePercent, hi=+d.highPrice, lo=+d.lowPrice;
+    $(c.id+"-price").textContent="$"+(+d.lastPrice).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+    $(c.id+"-ch").textContent=(ch>0?"+":"")+ch.toFixed(2)+"%";
+    $(c.id+"-ch").style.color=ch>=0?"var(--buy)":"var(--sell)";
+    $(c.id+"-fib").textContent=[0,.382,.5,.618,1].map(f=>`${f}: $${(hi-(hi-lo)*f).toFixed(2)}`).join("\n");
+  }catch(e){$(c.id+"-price").textContent="⚠️ Ханш татаж чадсангүй";}
+}
+function show(c){
+  const R=c.result; if(!R) return;
+  const pick=$("st").value, {res,best}=R;
+  const i=pick!="auto"?+pick:best>=0?best:res.reduce((m,r,j)=>r.s.sum>res[m].s.sum?j:m,0);
+  const m=res[i], s=m.s, ok=s.n>=10&&s.sum>0&&s.pf>1.2, o=m.open;
+  const box=$(c.id+"-sig"), lv=$(c.id+"-lv");
+  box.className="sig"; lv.textContent="";
+  if(!ok) box.textContent="⚠️ Шалгуур хангаагүй. Дохиог БҮҮ дага.";
+  else if(!o) box.textContent="⏳ ХҮЛЭЭХ";
+  else{
+    box.className="sig "+(o.dir>0?"buy":"sell");
+    box.textContent=o.dir>0?"🟢 АВАХ (BUY)":"🔴 ЗАРАХ (SELL)";
+    const money=$("bal").value*$("risk").value/100, lot=Math.floor(money/(o.risk*c.lot)*100+1e-9)/100;
+    lv.textContent=`Дохионы цаг: ${new Date(o.t).toLocaleString("mn-MN")}\nОрох: ${o.entry.toFixed(2)}\nSL: ${o.sl.toFixed(2)}\nTP (2R): ${o.tp.toFixed(2)}`
+      +(money>0?`\nЛот: ${lot<.01?"0.01 лот ч эрсдэлээс хэтэрнэ, бүү нээ":lot.toFixed(2)+" (1 лот = "+c.lot+", брокероосоо шалга)"}`:"")
+      +"\nҮнэ орох түвшнээс хол явсан бол хөөж бүү ор.";
+  }
+  $(c.id+"-cmp").innerHTML=`<table><tr><th>Стратеги</th><th>Тоо</th><th>Нийт R</th><th>Win%</th><th>PF</th></tr>`
+    +res.map((r,j)=>`<tr class="${j==i?"sel":""}"><td>${NAMES[j]}${j==best?" ⭐":""}</td><td>${r.s.n}</td><td>${r.s.sum.toFixed(1)}</td><td>${r.s.wr.toFixed(0)}</td><td>${r.s.n?num(r.s.pf):"—"}</td></tr>`).join("")
+    +`</table><small>Шинэ өгөгдөл: сүүлийн ≈${R.days} хоног, 0.1% шимтгэлтэй</small>`;
+}
+async function analyse(c){
+  const tf=frame;
+  try{
+    const h1=await load(c.s), bars=tf=="5m"?await load(c.s,"5m",12):h1;
+    if(tf!=frame) return;
+    c.bars=bars; c.h1=h1; c.result=evaluate(bars,h1,$("flt").checked);
+    $(c.id+"-tr").textContent="4h: "+trend(h1,144e5)+" · 1d: "+trend(h1,864e5);
+    $(c.id+"-k").textContent=describe(bars,structure(bars));
+    show(c);
+  }catch(e){
+    c.result=null; $(c.id+"-sig").className="sig"; $(c.id+"-lv").textContent="";
+    $(c.id+"-sig").textContent="⚠️ Өгөгдөл татаж чадсангүй: "+e.message;
+  }
+}
+async function run(){
+  if(busy){again=true;return;}
+  busy=true;
+  do{again=false; for(const c of COINS) await analyse(c);}while(again);
+  busy=false;
+}
+const prices=()=>{session();COINS.forEach(ticker);};
+$("tf").onchange=()=>{frame=$("tf").value;COINS.forEach(c=>{c.result=null;$(c.id+"-sig").className="sig";$(c.id+"-sig").textContent="Тооцоолж байна…";$(c.id+"-lv").textContent=$(c.id+"-cmp").textContent="";});run();};
+$("flt").onchange=run;
+["st","bal","risk"].forEach(i=>$(i).oninput=()=>COINS.forEach(show));
+prices(); run(); setInterval(prices,5000); setInterval(run,60000);
+</script></body></html>
